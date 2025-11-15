@@ -1,0 +1,32 @@
+# Stage 1: build
+FROM node:18-alpine AS builder
+
+WORKDIR /app
+
+# 1) instalacja zależności
+COPY package*.json ./
+RUN npm install
+
+# 2) kopiowanie reszty kodu
+COPY . .
+
+# 3) build produkcyjny (dla Vite/React)
+RUN npm run build
+
+# Stage 2: runtime
+FROM node:18-alpine AS runner
+
+WORKDIR /app
+
+# prosty serwer statyczny
+RUN npm install -g serve
+
+# kopiujemy zbudowany frontend
+COPY --from=builder /app/dist ./dist
+
+EXPOSE 3000
+
+# URL do backendu wewnątrz sieci docker-compose
+ENV VITE_API_BASE_URL=http://dekorillo-backend:8000/api/v1
+
+CMD ["serve", "-s", "dist", "-l", "3000"]
