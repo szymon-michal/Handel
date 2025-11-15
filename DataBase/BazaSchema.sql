@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS product_images (
     id BIGSERIAL PRIMARY KEY,
     product_id BIGINT REFERENCES products(id),
     url TEXT NOT NULL,
+    img_data BYTEA NULL,
     alt_text VARCHAR(255),
     is_main BOOLEAN NOT NULL DEFAULT FALSE,
     sort_order INT NOT NULL DEFAULT 0,

@@ -8,8 +8,6 @@ RUN mkdir -p /opt/db-scripts
 COPY DataBase/CleanDataBase.sql /opt/db-scripts/CleanDataBase.sql
 COPY DataBase/DropDataBase.sql  /opt/db-scripts/DropDataBase.sql
 
-
-
 ENV LANG=pl_PL.UTF-8
 ENV LC_ALL=pl_PL.UTF-8
 
