@@ -1,0 +1,8 @@
+docker exec -it dekorillo-db \
+  psql -U dekorillo_user -d dekorillo_db \
+  -f /opt/db-scripts/CleanDataBase.sql
+
+
+docker exec -it dekorillo-db \
+  psql -U dekorillo_user -d dekorillo_db \
+  -f /opt/db-scripts/DropDataBase.sql

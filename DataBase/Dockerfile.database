@@ -1,0 +1,20 @@
+
+FROM postgres:16-alpine  
+
+COPY DataBase/BazaSchema.sql /docker-entrypoint-initdb.d/01-schema.sql
+COPY DataBase/DummyData.sql /docker-entrypoint-initdb.d/02-data.sql
+
+RUN mkdir -p /opt/db-scripts
+COPY DataBase/CleanDataBase.sql /opt/db-scripts/CleanDataBase.sql
+COPY DataBase/DropDataBase.sql  /opt/db-scripts/DropDataBase.sql
+
+
+
+ENV LANG=pl_PL.UTF-8
+ENV LC_ALL=pl_PL.UTF-8
+
+RUN mkdir -p /var/lib/postgresql/data && \
+    chown -R postgres:postgres /var/lib/postgresql/data
+
+# Use the default postgres entrypoint
+# Database will be initialized automatically with our schema and data
