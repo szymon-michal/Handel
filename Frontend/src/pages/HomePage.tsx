@@ -22,12 +22,12 @@ export const HomePage: React.FC = () => {
       
       // Load featured products and categories in parallel
       const [productsResponse, categoriesResponse] = await Promise.all([
-        apiClient.products.getProducts({ size: 8, sort: '-createdAt' }),
+        apiClient.products.getProducts({  page: 0,   size: 12, sort: 'createdAt,desc' }),
         apiClient.categories.getCategories(),
       ]);
 
-      setFeaturedProducts(productsResponse.items);
-      setCategories(categoriesResponse.data);
+       setFeaturedProducts(productsResponse.items);
+      setCategories(categoriesResponse.items ?? []);
     } catch (error) {
       console.error('Failed to load home data:', error);
     } finally {
@@ -118,7 +118,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Categories */}
-      {categories.length > 0 && (
+      {(categories?.length  ?? 0) > 0 && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center space-y-4 mb-12">
             <h2 className="text-3xl font-bold text-navy">Shop by Category</h2>

@@ -14,13 +14,15 @@ class ApiClient {
       ? endpoint
       : `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
+    const headers: HeadersInit = {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.headers || {}),
+    };
+
     const response = await fetch(url, {
       credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
       ...options,
+      headers,
     });
 
     if (!response.ok) {
@@ -30,6 +32,7 @@ class ApiClient {
 
     return await response.json();
   }
+
 
   // Auth endpoints
   auth = {
@@ -132,7 +135,7 @@ class ApiClient {
     },
 
     getProduct: (slug: string) =>
-      this.request<ApiResponse<Product>>(`/products/${slug}`),
+      this.request<Product>(`/products/${slug}`),
 
     getProductVariants: (productId: string) =>
       this.request<ApiResponse<ProductVariant[]>>(`/products/${productId}/variants`),
@@ -144,7 +147,7 @@ class ApiClient {
   // Category endpoints
   categories = {
     getCategories: () =>
-      this.request<ApiResponse<Category[]>>('/categories'),
+     this.request<{ items: Category[] }>('/categories'),
   };
 
   // Tag endpoints
@@ -154,35 +157,65 @@ class ApiClient {
   };
 
   // Cart endpoints
+   // Cart endpoints
   cart = {
-    getCart: (sessionId?: string) => {
-      const params = sessionId ? `?sessionId=${sessionId}` : '';
-      return this.request<ApiResponse<Cart>>(`/cart${params}`);
+    // GET /cart – JWT (zalogowany) albo Cart-Token (gość)
+    getCart: (guestCartToken?: string | null) => {
+      const headers: Record<string, string> = {};
+      if (guestCartToken) {
+        headers['Cart-Token'] = guestCartToken;
+      }
+
+      return this.request<ApiResponse<Cart>>('/cart', {
+        headers,
+      });
     },
 
-    addItem: (data: { productId: string; variantId?: string; quantity: number; sessionId?: string }) =>
+    // POST /cart – utworzenie koszyka gościa (opcjonalnie z sessionId)
+    createGuestCart: (sessionId?: string) =>
+      this.request<ApiResponse<Cart>>('/cart', {
+        method: 'POST',
+        body: sessionId ? JSON.stringify({ sessionId }) : undefined,
+      }),
+
+    // POST /cart/items – dodanie produktu, identyfikacja po JWT albo Cart-Token
+    addItem: (
+      data: { productId: string; variantId?: string; quantity: number },
+      guestCartToken?: string | null
+    ) =>
       this.request<ApiResponse<CartItem>>('/cart/items', {
         method: 'POST',
+        headers: guestCartToken ? { 'Cart-Token': guestCartToken } : undefined,
         body: JSON.stringify(data),
       }),
 
-    updateItem: (itemId: string, data: { quantity: number }) =>
+    // PATCH /cart/items/{itemId} – zmiana ilości
+    updateItem: (
+      itemId: string,
+      data: { quantity: number },
+      guestCartToken?: string | null
+    ) =>
       this.request<ApiResponse<CartItem>>(`/cart/items/${itemId}`, {
-        method: 'PUT',
+        method: 'PATCH',
+        headers: guestCartToken ? { 'Cart-Token': guestCartToken } : undefined,
         body: JSON.stringify(data),
       }),
 
-    removeItem: (itemId: string) =>
+    // DELETE /cart/items/{itemId}
+    removeItem: (itemId: string, guestCartToken?: string | null) =>
       this.request<ApiResponse<null>>(`/cart/items/${itemId}`, {
         method: 'DELETE',
+        headers: guestCartToken ? { 'Cart-Token': guestCartToken } : undefined,
       }),
 
-    mergeCart: (sessionId: string) =>
+    // POST /cart/merge – po zalogowaniu, scalanie z koszykiem zalogowanego
+    mergeCart: (guestCartToken: string) =>
       this.request<ApiResponse<Cart>>('/cart/merge', {
         method: 'POST',
-        body: JSON.stringify({ sessionId }),
+        body: JSON.stringify({ guestCartToken }),
       }),
   };
+
 
   // Checkout endpoints
   checkout = {

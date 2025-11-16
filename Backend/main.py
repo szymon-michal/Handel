@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 import uvicorn
 import os
 from pathlib import Path
-
+from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import engine, Base
 from app.api.api_v1.api import api_router

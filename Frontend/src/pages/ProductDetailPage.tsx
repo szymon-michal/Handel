@@ -10,6 +10,7 @@ import { Badge } from '../components/ui/Badge';
 import { LoadingScreen } from '../components/ui/LoadingSpinner';
 
 export const ProductDetailPage: React.FC = () => {
+ // const { id } = useParams<{ id: string }>();
   const { slug } = useParams<{ slug: string }>();
   const [product, setProduct] = useState<Product | null>(null);
   const [variants, setVariants] = useState<ProductVariant[]>([]);
@@ -20,6 +21,26 @@ export const ProductDetailPage: React.FC = () => {
   const [isFavorite, setIsFavorite] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const calculatePrice = () => {
+    if (!product) return 0;
+
+    const base = Number((product as any).basePrice ?? 0);
+    const variantPriceRaw = selectedVariant && (selectedVariant as any).price;
+    const variantPrice =
+      variantPriceRaw !== undefined && variantPriceRaw !== null
+        ? Number(variantPriceRaw)
+        : null;
+
+    return Number.isFinite(variantPrice as number) ? (variantPrice as number) : base;
+  };
+
+  const currentPriceNumber = Number(calculatePrice() ?? 0);
+  const basePriceNumber = Number((product as any)?.basePrice ?? 0);
+  const formattedCurrentPrice = currentPriceNumber.toFixed(2);
+  const formattedBasePrice =
+  Number.isFinite(basePriceNumber) && basePriceNumber > 0
+    ? basePriceNumber.toFixed(2)
+    : null;
 
   const { isAuthenticated } = useAuth();
   const { addToCart, isLoading: cartLoading } = useCart();
@@ -29,6 +50,7 @@ export const ProductDetailPage: React.FC = () => {
       loadProduct();
     }
   }, [slug]);
+
 
   useEffect(() => {
     if (product && isAuthenticated) {
@@ -41,19 +63,33 @@ export const ProductDetailPage: React.FC = () => {
 
     try {
       setLoading(true);
-      const [productResponse, variantsResponse, reviewsResponse] = await Promise.all([
-        apiClient.products.getProduct(slug),
-        apiClient.products.getProductVariants(slug).catch(() => ({ data: [] })),
-        apiClient.products.getProductReviews(slug).catch(() => ({ data: [] })),
-      ]);
 
-      setProduct(productResponse.data);
-      setVariants(variantsResponse.data || []);
-      setReviews(reviewsResponse.data || []);
-      
-      // Select first available variant if any
-      if (variantsResponse.data && variantsResponse.data.length > 0) {
-        setSelectedVariant(variantsResponse.data[0]);
+      // 1. Produkt po slug
+      const productResponse = await apiClient.products.getProduct(slug);
+
+
+      const productData =
+        (productResponse as any).data ??
+        productResponse;
+
+      setProduct(productData);
+
+      // 2. Warianty – backend już je zwraca w szczegółach produktu
+      const variantsFromProduct = (productData as any).variants ?? [];
+      setVariants(variantsFromProduct);
+      if (variantsFromProduct.length > 0) {
+        setSelectedVariant(variantsFromProduct[0]);
+      }
+
+      // 3. Opinie – jeśli masz endpoint, pobierz po ID produktu
+      try {
+        const reviewsResp: any = await apiClient.products.getProductReviews(
+          String((productData as any).id),
+        );
+        const reviewItems = reviewsResp.items ?? reviewsResp.data ?? [];
+        setReviews(reviewItems);
+      } catch {
+        setReviews([]);
       }
     } catch (error) {
       console.error('Failed to load product:', error);
@@ -65,12 +101,25 @@ export const ProductDetailPage: React.FC = () => {
     }
   };
 
+
+
   const checkFavoriteStatus = async () => {
     if (!product || !isAuthenticated) return;
 
     try {
       const response = await apiClient.users.getFavorites();
-      const favoriteIds = response.data.map(p => p.id);
+
+      // Obsługa różnych kształtów odpowiedzi:
+      // - { items: [...] }
+      // - { data: [...] }
+      // - bez wrappera
+      const items =
+        (response as any).items ??
+        (response as any).data ??
+        response ??
+        [];
+
+      const favoriteIds = (items as any[]).map((p: any) => p.productId ?? p.id);
       setIsFavorite(favoriteIds.includes(product.id));
     } catch (error) {
       console.error('Failed to check favorite status:', error);
@@ -107,12 +156,8 @@ export const ProductDetailPage: React.FC = () => {
     }
   };
 
-  const calculatePrice = () => {
-    if (!product) return 0;
-    const basePrice = product.basePrice;
-    const variantModifier = selectedVariant?.priceModifier || 0;
-    return basePrice + variantModifier;
-  };
+
+
 
   const averageRating = reviews.length > 0 
     ? reviews.reduce((acc, review) => acc + review.rating, 0) / reviews.length 
@@ -221,14 +266,15 @@ export const ProductDetailPage: React.FC = () => {
               ))}
             </div>
 
-            <div className="text-3xl font-bold text-navy">
-              ${calculatePrice().toFixed(2)}
-              {selectedVariant?.priceModifier !== 0 && (
-                <span className="text-sm text-gray-500 ml-2">
-                  (Base: ${product.basePrice.toFixed(2)})
-                </span>
-              )}
-            </div>
+           <div className="text-3xl font-bold text-navy">
+  {formattedCurrentPrice} zł
+  {formattedBasePrice && (
+    <span className="text-sm text-gray-500 ml-2">
+      (Base: {formattedBasePrice} zł)
+    </span>
+  )}
+</div>
+
           </div>
 
           {/* Description */}
@@ -242,33 +288,42 @@ export const ProductDetailPage: React.FC = () => {
               <h3 className="text-lg font-semibold text-navy">Options</h3>
               
               <div className="grid grid-cols-1 gap-3">
-                {variants.map((variant) => (
-                  <button
-                    key={variant.id}
-                    onClick={() => setSelectedVariant(variant)}
-                    className={`p-3 border rounded-lg text-left transition-colors ${
-                      selectedVariant?.id === variant.id
-                        ? 'border-coral bg-coral/5'
-                        : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <span className="font-medium text-navy">
-                          {variant.size} • {variant.material} • {variant.orientation}
-                        </span>
-                        {variant.priceModifier !== 0 && (
-                          <span className="text-sm text-gray-600 ml-2">
-                            {variant.priceModifier > 0 ? '+' : ''}${variant.priceModifier.toFixed(2)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-sm text-gray-600">
-                        Stock: {variant.stockQuantity}
-                      </div>
-                    </div>
-                  </button>
-                ))}
+                {variants.map((variant) => {
+  const priceModifierNumber =
+    variant.priceModifier !== undefined && variant.priceModifier !== null
+      ? Number(variant.priceModifier)
+      : 0;
+
+  return (
+    <button
+      key={variant.id}
+      onClick={() => setSelectedVariant(variant)}
+      className={`p-3 border rounded-lg text-left transition-colors ${
+        selectedVariant?.id === variant.id
+          ? 'border-coral bg-coral/5'
+          : 'border-gray-200 hover:border-gray-300'
+      }`}
+    >
+      <div className="flex items-center justify-between">
+        <div>
+          <span className="font-medium text-navy">
+            {variant.size} • {variant.material} • {variant.orientation}
+          </span>
+          {priceModifierNumber !== 0 && (
+            <span className="text-sm text-gray-600 ml-2">
+              {priceModifierNumber > 0 ? '+' : ''}
+              {priceModifierNumber.toFixed(2)} zł
+            </span>
+          )}
+        </div>
+        <div className="text-sm text-gray-600">
+          Stock: {variant.stockQuantity}
+        </div>
+      </div>
+    </button>
+  );
+})}
+
               </div>
             </div>
           )}
@@ -288,7 +343,7 @@ export const ProductDetailPage: React.FC = () => {
               <button
                 onClick={() => setQuantity(quantity + 1)}
                 className="p-2 border border-gray-300 rounded-lg hover:bg-gray-50"
-                disabled={selectedVariant && quantity >= selectedVariant.stockQuantity}
+              //  disabled={selectedVariant && quantity >= selectedVariant.stockQuantity}
               >
                 +
               </button>
@@ -301,7 +356,7 @@ export const ProductDetailPage: React.FC = () => {
               size="lg"
               onClick={handleAddToCart}
               loading={cartLoading}
-              disabled={selectedVariant && selectedVariant.stockQuantity < quantity}
+             // disabled={selectedVariant && selectedVariant.stockQuantity < quantity}
               className="w-full"
             >
               <ShoppingCart className="h-5 w-5 mr-2" />

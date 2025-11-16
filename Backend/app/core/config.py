@@ -21,7 +21,13 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     
     # CORS
-    CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:3001"]
+    CORS_ORIGINS: List[str] = [
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "http://dekorillo-frontend:3000",
+        "http://dekorillo-database:5173",
+    ]
+    CORS_ALLOW_CREDENTIALS: bool = True
     
     # Application
     LOG_LEVEL: str = "info"

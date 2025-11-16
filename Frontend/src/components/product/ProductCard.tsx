@@ -7,6 +7,9 @@ import { useCart } from '../../contexts/CartContext';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 
+
+
+
 interface ProductCardProps {
   product: Product;
   onToggleFavorite?: () => void;
@@ -22,6 +25,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const { addToCart, isLoading } = useCart();
 
   const handleAddToCart = async (e: React.MouseEvent) => {
+
     e.preventDefault();
     e.stopPropagation();
     
@@ -41,10 +45,40 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     }
   };
 
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
-  const imageUrl = product.mainImageUrl 
-    ? `${API_BASE_URL.replace('/api/v1', '')}${product.mainImageUrl}` 
-    : 'https://images.pexels.com/photos/1647976/pexels-photo-1647976.jpeg?auto=compress&cs=tinysrgb&w=400';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
+
+let imageUrl =
+  'https://images.pexels.com/photos/1647976/pexels-photo-1647976.jpeg?auto=compress&cs=tinysrgb&w=400';
+
+const rawPrice = (product as any).basePrice;
+const priceNumber =
+  typeof rawPrice === 'number'
+    ? rawPrice
+    : rawPrice
+    ? parseFloat(rawPrice)
+    : 0;
+
+const formattedPrice = Number.isFinite(priceNumber)
+  ? priceNumber.toFixed(2)
+  : '0.00';
+
+const normalizedTags: string[] = Array.isArray((product as any).tags)
+  ? (product as any).tags
+      .map((t: any) => (typeof t === 'string' ? t : t?.name))
+      .filter(Boolean)
+  : [];
+
+if (product.mainImageUrl) {
+  if (product.mainImageUrl.startsWith('http')) {
+    // Pełny URL z API (pexels itp.)
+    imageUrl = product.mainImageUrl;
+  } else {
+    // Ścieżka względna typu "/product-images/1"
+    const root = API_BASE_URL.replace('/api/v1', '');
+    imageUrl = `${root}${product.mainImageUrl.startsWith('/') ? product.mainImageUrl : `/${product.mainImageUrl}`}`;
+  }
+}
+
 
   return (
     <Link
@@ -115,22 +149,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
           <div className="flex items-center justify-between">
             <span className="text-lg font-bold text-navy">
-              ${product.basePrice.toFixed(2)}
+              ${formattedPrice}
             </span>
             
             <div className="flex flex-wrap gap-1">
-              {product.tags.slice(0, 2).map((tag) => (
-                <Badge key={tag.id} variant="secondary" size="sm">
-                  {tag.name}
-                </Badge>
-              ))}
-              {product.tags.length > 2 && (
-                <Badge variant="default" size="sm">
-                  +{product.tags.length - 2}
-                </Badge>
-              )}
-            </div>
-          </div>
+    {normalizedTags.slice(0, 2).map((tag) => (
+      <Badge key={tag} variant="secondary" size="sm">
+        #{tag}
+      </Badge>
+    ))}
+    {normalizedTags.length > 2 && (
+      <Badge variant="default" size="sm">
+        +{normalizedTags.length - 2}
+      </Badge>
+    )}
+  </div>
+</div>
         </div>
       </div>
     </Link>

@@ -1,3 +1,190 @@
+# Dekorillo E-commerce Frontend
+
+A modern React-based e-commerce storefront for Dekorillo, specializing in wall decorations and custom designs.
+
+## 🎨 About Dekorillo
+
+Dekorillo offers modern wall decorations including posters and DIY stickers in various styles (movies, books, games, quotes, historical photos, hobbies, nature, abstract graphics). We provide:
+
+- **Wide range of sizes**: From A5 up to 3m x 2m wall-filling prints
+- **Personalized graphics**: Custom designs tailored to your preferences
+- **Matching frames and accessories**: Complete decoration solutions
+- **Brand mascot**: "Kameleon Dekorator" - a friendly chameleon that "blends" with wall designs
+
+**Slogan**: "Twoja ściana, Twoja historia" (Your wall, Your story)
+
+## 🚀 Features
+
+- **Complete E-commerce Experience**: Product browsing, filtering, cart management, and checkout
+- **Authentication System**: HttpOnly cookie-based auth with user accounts
+- **Custom Designs**: Request and manage personalized wall decorations
+- **Responsive Design**: Mobile-first approach with Tailwind CSS
+- **Modern UI/UX**: Clean, minimalistic design with subtle animations
+- **Shopping Cart**: Supports both guest and authenticated user sessions
+- **Account Management**: User profiles, addresses, favorites, and order history
+
+## 🛠 Tech Stack
+
+- **Frontend**: React 18 + TypeScript + Vite
+- **Styling**: Tailwind CSS
+- **Icons**: Lucide React
+- **State Management**: React Context + Hooks
+- **API Integration**: Custom API client with fetch
+- **Authentication**: HttpOnly cookies (no localStorage)
+
+## 🎨 Design System
+
+### Colors
+- **Primary Background**: Clean White (#FFFFFF)
+- **Secondary Background**: Light Gray (#F4F6F8)
+- **Main Text**: Deep Navy (#0A1931)
+- **Accent**: Vivid Coral (#FF4F58)
+
+### Typography
+- **Font**: Inter
+- **Line Spacing**: 150% for body, 120% for headings
+- **Font Weights**: Regular, Medium, Bold (3 maximum)
+
+## 📁 Project Structure
+
+```
+src/
+├── components/          # Reusable UI components
+│   ├── ui/             # Basic UI components (Button, Input, etc.)
+│   ├── layout/         # Layout components (Header, Footer)
+│   ├── product/        # Product-related components
+│   └── cart/           # Cart-related components
+├── contexts/           # React Context providers
+├── hooks/              # Custom React hooks
+├── pages/              # Page components
+├── services/           # API services
+├── types/              # TypeScript type definitions
+└── utils/              # Utility functions
+```
+
+## 🚀 Getting Started
+
+### Prerequisites
+- Node.js 18 or higher
+- npm or yarn
+
+### Local Development
+
+1. **Clone and install dependencies**:
+   ```bash
+   git clone <repository>
+   cd dekorillo-frontend
+   npm install
+   ```
+
+2. **Configure environment**:
+   Create a `.env` file:
+   ```env
+   VITE_API_BASE_URL=http://localhost:8000/api/v1
+   ```
+
+3. **Start development server**:
+   ```bash
+   npm run dev
+   ```
+   The app will be available at `http://localhost:5173`
+
+### Production Build
+
+```bash
+npm run build
+npm run preview
+```
+
+## 🐳 Docker Deployment
+
+### Build and Run
+
+1. **Build the Docker image**:
+   ```bash
+   docker build -f Dockerfile.frontend -t dekorillo-frontend .
+   ```
+
+2. **Run the container**:
+   ```bash
+   docker run -p 3000:3000 -e VITE_API_BASE_URL=http://your-api-url/api/v1 dekorillo-frontend
+   ```
+
+### Environment Variables
+
+- `VITE_API_BASE_URL`: Backend API base URL (default: `http://localhost:8000/api/v1`)
+
+## 🔧 API Integration
+
+The frontend integrates with the Dekorillo FastAPI backend through a comprehensive API client that handles:
+
+- **Authentication**: Login, registration, session management
+- **Products**: Catalog browsing, search, filtering, variants
+- **Cart**: Item management for guests and authenticated users
+- **Orders**: Checkout flow and order history
+- **User Management**: Profiles, addresses, favorites
+- **Custom Designs**: Design request management
+
+### Authentication Flow
+
+1. User logs in via `/auth/login`
+2. Backend sets HttpOnly cookie with JWT
+3. Frontend stores user data in React context
+4. All subsequent API calls automatically include the cookie
+5. Logout clears both server-side cookie and client-side state
+
+## 🎯 Key Features Implementation
+
+### Shopping Cart
+- **Guest Users**: Session-based cart with localStorage session ID
+- **Authenticated Users**: Server-side cart storage
+- **Cart Merging**: Automatic merge when guest user logs in
+
+### Product Catalog
+- **Advanced Filtering**: By category, tags, price range, personalization
+- **Search**: Full-text product search
+- **Pagination**: Efficient loading of large product sets
+- **Variants**: Size, material, and orientation options
+
+### User Experience
+- **Loading States**: Skeleton screens and spinners
+- **Error Handling**: Graceful error messaging
+- **Responsive Design**: Mobile, tablet, and desktop optimized
+- **Accessibility**: ARIA labels and keyboard navigation
+
+## 🚀 Deployment
+
+The application is production-ready with:
+
+- **Docker Support**: Multi-stage build for optimized images
+- **Environment Configuration**: Runtime environment variable support
+- **Static Asset Serving**: Optimized for CDN deployment
+- **Security**: HttpOnly cookies, CORS handling, input validation
+
+## 📸 Screenshots
+
+The application features:
+- **Hero Section**: Chameleon mascot with Polish slogan
+- **Product Grid**: Clean cards with hover effects
+- **Product Details**: Image gallery, variant selection, reviews
+- **Shopping Cart**: Item management with quantity controls
+- **User Account**: Profile management, addresses, favorites
+- **Responsive Design**: Seamless mobile and desktop experience
+
+## 🤝 Contributing
+
+1. Follow the established code structure and naming conventions
+2. Maintain the design system consistency
+3. Add TypeScript types for new features
+4. Test responsive behavior across devices
+5. Follow the clean architecture principles
+
+## 📄 License
+
+© 2025 Dekorillo. All rights reserved.
+
+
+
 docker exec -it dekorillo-db \
   psql -U dekorillo_user -d dekorillo_db \
   -f /opt/db-scripts/CleanDataBase.sql

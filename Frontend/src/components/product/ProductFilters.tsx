@@ -65,7 +65,7 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
           <option value="-name">Name Z-A</option>
           <option value="price">Price: Low to High</option>
           <option value="-price">Price: High to Low</option>
-          <option value="-createdAt">Newest First</option>
+          <option value="createdAt">Newest First</option>
           <option value="createdAt">Oldest First</option>
         </select>
       </div>

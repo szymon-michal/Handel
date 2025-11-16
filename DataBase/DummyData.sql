@@ -90,14 +90,76 @@ INSERT INTO product_variants (product_id, sku, width_mm, height_mm, orientation,
 
 -- Insert product_images (8 records)
 INSERT INTO product_images (product_id, url, alt_text, is_main, sort_order, image_type) VALUES
-(1, 'https://images.pexels.com/photos/7991579/pexels-photo-7991579.jpeg', 'Plakat Pulp Fiction - główne zdjęcie', true, 1, 'JPG'),
-(2, 'https://images.pexels.com/photos/8148617/pexels-photo-8148617.jpeg', 'Naklejka Star Wars - prezentacja', true, 1, 'JPG'),
-(3, 'https://images.pexels.com/photos/6476808/pexels-photo-6476808.jpeg', 'Rama dębowa - widok z przodu', true, 1, 'JPG'),
-(4, 'https://images.pexels.com/photos/6077447/pexels-photo-6077447.jpeg', 'Plakat motywacyjny - inspiracja', true, 1, 'JPG'),
-(5, 'https://images.pexels.com/photos/8148588/pexels-photo-8148588.jpeg', 'Naklejki podróżnicze - kolekcja', true, 1, 'JPG'),
-(6, 'https://images.pexels.com/photos/2047905/pexels-photo-2047905.jpeg', 'Podkładka gaming - cyberpunk', true, 1, 'JPG'),
-(7, 'https://images.pexels.com/photos/3609855/pexels-photo-3609855.jpeg', 'Plakat vintage car - klasyk', true, 1, 'JPG'),
-(8, 'https://images.pexels.com/photos/6186518/pexels-photo-6186518.jpeg', 'Rama metalowa - minimalizm', true, 1, 'JPG');
+-- Produkt 1 – plakat Pulp Fiction
+(1, 'https://images.pexels.com/photos/7991579/pexels-photo-7991579.jpeg', 'Plakat Pulp Fiction – ujęcie główne na ścianie', true, 1, 'JPG'),
+(1, 'https://images.pexels.com/photos/7991569/pexels-photo-7991569.jpeg', 'Plakat Pulp Fiction – zbliżenie na teksturę papieru', false, 2, 'JPG'),
+(1, 'https://images.pexels.com/photos/7991572/pexels-photo-7991572.jpeg', 'Plakat Pulp Fiction – aranżacja nad sofą', false, 3, 'JPG'),
+
+-- Produkt 2 – naklejki Star Wars
+(2, 'https://images.pexels.com/photos/8148617/pexels-photo-8148617.jpeg', 'Naklejki Star Wars – arkusz z bohaterami', true, 1, 'PNG'),
+(2, 'https://images.pexels.com/photos/8148619/pexels-photo-8148619.jpeg', 'Naklejki Star Wars – naklejone na laptopie', false, 2, 'PNG'),
+(2, 'https://images.pexels.com/photos/8148620/pexels-photo-8148620.jpeg', 'Naklejki Star Wars – detal wyciętych kształtów', false, 3, 'PNG'),
+
+-- Produkt 3 – rama dębowa
+(3, 'https://images.pexels.com/photos/6476808/pexels-photo-6476808.jpeg', 'Rama dębowa – widok frontowy', true, 1, 'JPG'),
+(3, 'https://images.pexels.com/photos/6476583/pexels-photo-6476583.jpeg', 'Rama dębowa – zbliżenie na strukturę drewna', false, 2, 'JPG'),
+(3, 'https://images.pexels.com/photos/6476580/pexels-photo-6476580.jpeg', 'Rama dębowa – aranżacja na ścianie galerii', false, 3, 'JPG'),
+
+-- Produkt 4 – plakat motywacyjny
+(4, 'https://images.pexels.com/photos/6077447/pexels-photo-6077447.jpeg', 'Plakat motywacyjny – ujęcie główne', true, 1, 'JPG'),
+(4, 'https://images.pexels.com/photos/6077445/pexels-photo-6077445.jpeg', 'Plakat motywacyjny – detal typografii', false, 2, 'JPG'),
+
+-- Produkt 5 – naklejki podróżnicze
+(5, 'https://images.pexels.com/photos/8148588/pexels-photo-8148588.jpeg', 'Naklejki podróżnicze – zestaw na biurku', true, 1, 'JPG'),
+(5, 'https://images.pexels.com/photos/8148584/pexels-photo-8148584.jpeg', 'Naklejki podróżnicze – przyklejone na walizce', false, 2, 'JPG'),
+
+-- Produkt 6 – podkładka gamingowa
+(6, 'https://images.pexels.com/photos/2047905/pexels-photo-2047905.jpeg', 'Podkładka gamingowa – motyw cyberpunk, ujęcie główne', true, 1, 'JPG'),
+(6, 'https://images.pexels.com/photos/2047909/pexels-photo-2047909.jpeg', 'Podkładka gamingowa – biurko gracza z podświetleniem', false, 2, 'JPG'),
+
+-- Produkt 7 – plakat vintage car
+(7, 'https://images.pexels.com/photos/3609855/pexels-photo-3609855.jpeg', 'Plakat Vintage Car – klasyczny samochód, ujęcie główne', true, 1, 'JPG'),
+(7, 'https://images.pexels.com/photos/210019/pexels-photo-210019.jpeg', 'Plakat Vintage Car – detal karoserii', false, 2, 'JPG'),
+
+-- Produkt 8 – rama metalowa
+(8, 'https://images.pexels.com/photos/6186518/pexels-photo-6186518.jpeg', 'Rama metalowa – minimalistyczna, ujęcie główne', true, 1, 'GIF'),
+(8, 'https://images.pexels.com/photos/6186519/pexels-photo-6186519.jpeg', 'Rama metalowa – widok z boku na profil', false, 2, 'GIF');
+
+-- Produkt 1 – mały czerwony PNG jako BLOB
+INSERT INTO product_images (product_id, url, img_data, alt_text, is_main, sort_order, image_type)
+VALUES (
+    1,
+    'https://images.pexels.com/photos/7991573/pexels-photo-7991573.jpeg',
+    '\x89504e470d0a1a0a0000000d494844520000000200000002080600000072b60d240000001449444154789c63fccfc0f09f8181818189010a001f1702024f94cebe0000000049454e44ae426082',
+    'Plakat Pulp Fiction – miniatura zapisana jako BLOB (czerwony placeholder)',
+    false,
+    99,
+    'PNG'
+);
+
+-- Produkt 2 – mały zielony PNG jako BLOB
+INSERT INTO product_images (product_id, url, img_data, alt_text, is_main, sort_order, image_type)
+VALUES (
+    2,
+    'https://images.pexels.com/photos/8148621/pexels-photo-8148621.jpeg',
+    '\x89504e470d0a1a0a0000000d494844520000000200000002080600000072b60d240000001449444154789c6364f8cff09f8181818189010a001e180202efd08de60000000049454e44ae426082',
+    'Naklejki Star Wars – miniatura zapisana jako BLOB (zielony placeholder)',
+    false,
+    99,
+    'PNG'
+);
+
+-- Produkt 3 – mały niebieski PNG jako BLOB
+INSERT INTO product_images (product_id, url, img_data, alt_text, is_main, sort_order, image_type)
+VALUES (
+    3,
+    'https://images.pexels.com/photos/6476581/pexels-photo-6476581.jpeg',
+    '\x89504e470d0a1a0a0000000d494844520000000200000002080600000072b60d240000001449444154789c636460f8ff9f8181818189010a001d190202345c1e270000000049454e44ae426082',
+    'Rama dębowa – miniatura zapisana jako BLOB (niebieski placeholder)',
+    false,
+    99,
+    'PNG'
+);
 
 -- Insert carts (8 records)
 INSERT INTO carts (user_id, session_id) VALUES

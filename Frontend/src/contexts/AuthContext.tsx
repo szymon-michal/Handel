@@ -34,6 +34,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const checkAuthStatus = async () => {
+    // 1. Sprawdź czy w ogóle mamy token
+  const token = localStorage.getItem('accessToken');
+
+  if (!token) {
+    // Brak tokena -> nie wołamy /auth/my-account, po prostu kończymy loading
+    setIsLoading(false);
+    return;
+  }
     try {
       setIsLoading(true);
       const response = await apiClient.auth.getMyAccount();

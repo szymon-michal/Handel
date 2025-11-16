@@ -22,18 +22,24 @@ export const ProductsPage: React.FC = () => {
 
   const { isAuthenticated } = useAuth();
 
-  const itemsPerPage = 12;
+  const itemsPerPage = 6;
   const currentPage = parseInt(searchParams.get('page') || '1');
 
-  const [filters, setFilters] = useState({
-    categorySlug: searchParams.get('category') || undefined,
-    tag: searchParams.get('tag') || undefined,
-    personalizable: searchParams.get('personalizable') === 'true' || undefined,
-    minPrice: searchParams.get('minPrice') ? parseFloat(searchParams.get('minPrice')!) : undefined,
-    maxPrice: searchParams.get('maxPrice') ? parseFloat(searchParams.get('maxPrice')!) : undefined,
-    sort: searchParams.get('sort') || 'name',
-    search: searchParams.get('search') || undefined,
-  });
+const getNormalizedSort = (value: string | null) => {
+  if (!value) return 'createdAt,desc';
+  if (!value.includes(',')) return `${value},asc`; // np. "name" -> "name,asc"
+  return value;
+};
+
+const [filters, setFilters] = useState({
+  categorySlug: searchParams.get('category') || undefined,
+  tag: searchParams.get('tag') || undefined,
+  personalizable: searchParams.get('personalizable') === 'true' || undefined,
+  minPrice: searchParams.get('minPrice') ? parseFloat(searchParams.get('minPrice')!) : undefined,
+  maxPrice: searchParams.get('maxPrice') ? parseFloat(searchParams.get('maxPrice')!) : undefined,
+  sort: getNormalizedSort(searchParams.get('sort')),
+  search: searchParams.get('search') || undefined,
+});
 
   const {
     totalPages,
@@ -70,39 +76,83 @@ export const ProductsPage: React.FC = () => {
         apiClient.tags.getTags(),
       ]);
 
-      setCategories(categoriesResponse.data);
-      setTags(tagsResponse.data);
+      // Obsługa różnych kształtów odpowiedzi: { items: [...] } / { data: [...] } / [...]
+      const normalizedCategories =
+        (categoriesResponse as any).items ??
+        (categoriesResponse as any).data ??
+        categoriesResponse ??
+        [];
+
+      const normalizedTags =
+        (tagsResponse as any).items ??
+        (tagsResponse as any).data ??
+        tagsResponse ??
+        [];
+
+      setCategories(normalizedCategories as Category[]);
+      setTags(normalizedTags as Tag[]);
     } catch (error) {
       console.error('Failed to load initial data:', error);
     }
   };
 
-  const loadProducts = async () => {
-    try {
-      setLoading(true);
-      const response = await apiClient.products.getProducts({
-        page: currentPage,
-        size: itemsPerPage,
-        ...filters,
-      });
 
-      setProducts(response.items);
-      setTotal(response.total);
-    } catch (error) {
-      console.error('Failed to load products:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+const loadProducts = async () => {
+  try {
+    setLoading(true);
+
+    console.log('[ProductsPage] loading products', {
+      page: currentPage,
+      size: itemsPerPage,
+      filters,
+    });
+
+    const response = await apiClient.products.getProducts({
+      page: currentPage,      // page=1 -> jak w Postmanie
+      size: itemsPerPage,     // np. 6
+      ...filters,             // sort domyślnie = createdAt,desc
+    });
+
+    const items =
+      (response as any).items ??
+      [];
+
+    const totalItems =
+      (response as any).totalItems ??
+      (response as any).total ??
+      items.length;
+
+    console.log('[ProductsPage] response items:', items.length, 'total:', totalItems);
+
+    setProducts(items);
+    setTotal(totalItems);
+  } catch (error) {
+    console.error('Failed to load products:', error);
+  } finally {
+    setLoading(false);
+  }
+};
 
   const loadFavorites = async () => {
     try {
       const response = await apiClient.users.getFavorites();
-      setFavorites(response.data.map(product => product.id));
+
+      const items =
+        (response as any).items ??
+        (response as any).data ??
+        response ??
+        [];
+
+      setFavorites(
+        (items as any[]).map((p) =>
+          String((p as any).productId ?? (p as any).id)
+        )
+      );
     } catch (error) {
       console.error('Failed to load favorites:', error);
     }
   };
+
 
   const updateUrlParams = () => {
     const params = new URLSearchParams();
@@ -113,7 +163,7 @@ export const ProductsPage: React.FC = () => {
     if (filters.personalizable) params.set('personalizable', 'true');
     if (filters.minPrice) params.set('minPrice', filters.minPrice.toString());
     if (filters.maxPrice) params.set('maxPrice', filters.maxPrice.toString());
-    if (filters.sort !== 'name') params.set('sort', filters.sort);
+    if (filters.sort && filters.sort !== 'createdAt,desc') { params.set('sort', filters.sort);}
     if (filters.search) params.set('search', filters.search);
 
     setSearchParams(params);
