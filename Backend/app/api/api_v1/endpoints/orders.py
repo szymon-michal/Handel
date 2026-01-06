@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import Optional
+from decimal import Decimal
 
 from app.core.database import get_db
 from app.models.order import Order, OrderItem, OrderAddress
@@ -77,12 +78,12 @@ def create_order(
     # Calculate amounts
     items_amount = sum(item.quantity * item.unit_price for item in cart.items)
     
-    shipping_cost = 0
+    shipping_cost = Decimal("0")
     if order_data.shippingMethod == "COURIER":
-        shipping_cost = 15.00 if items_amount < 200 else 0
+        shipping_cost = Decimal("15.00") if items_amount < Decimal("200") else Decimal("0")
     elif order_data.shippingMethod == "PARCEL_LOCKER":
-        shipping_cost = 10.00 if items_amount < 150 else 0
-    
+        shipping_cost = Decimal("10.00") if items_amount < Decimal("150") else Decimal("0")
+
     total_amount = items_amount + shipping_cost
     
     # Generate order number
@@ -140,14 +141,26 @@ def create_order(
     order_items = []
     for cart_item in cart.items:
         product = db.query(Product).filter(Product.id == cart_item.product_id).first()
-        variant = db.query(ProductVariant).filter(ProductVariant.id == cart_item.variant_id).first()
+        if not product:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Product {cart_item.product_id} not found"
+            )
+
+        variant = None
+        if cart_item.variant_id:
+            variant = db.query(ProductVariant).filter(ProductVariant.id == cart_item.variant_id).first()
+
+        variant_description = None
+        if variant:
+            variant_description = f"{variant.width_mm}x{variant.height_mm}mm, {variant.material}"
         
         order_item = OrderItem(
             order_id=db_order.id,
             product_id=cart_item.product_id,
             variant_id=cart_item.variant_id,
             product_name=product.name,
-            variant_description=f"{variant.width_mm}x{variant.height_mm}mm, {variant.material}",
+            variant_description=variant_description,
             quantity=cart_item.quantity,
             unit_price=cart_item.unit_price,
             total_price=cart_item.quantity * cart_item.unit_price

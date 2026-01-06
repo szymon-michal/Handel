@@ -4,11 +4,11 @@ from decimal import Decimal
 from datetime import datetime
 
 class CustomDesignCreate(BaseModel):
-    baseProductId: int
-    variantId: int
+    baseProductId: Optional[int] = None
+    variantId: Optional[int] = None
     title: str
     description: str
-    fileUrl: str
+    fileUrl: Optional[str] = None
 
 class CustomDesignUpdate(BaseModel):
     status: Optional[str] = None

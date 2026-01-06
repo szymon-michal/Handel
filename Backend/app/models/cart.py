@@ -25,9 +25,12 @@ class CartItem(Base):
     variant_id = Column(BigInteger, ForeignKey("product_variants.id"))
     quantity = Column(Integer, nullable=False)
     unit_price = Column(Numeric(10, 2), nullable=False)
+    custom_design_id = Column(BigInteger, ForeignKey("custom_designs.id"), nullable=True)
+    status = Column(String(30), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
     cart = relationship("Cart", back_populates="items")
     product = relationship("Product")
     variant = relationship("ProductVariant")
+    custom_design = relationship("CustomDesign")

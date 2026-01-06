@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 
-app = FastAPI()
+app   = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,

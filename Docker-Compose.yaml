@@ -40,7 +40,8 @@ services:
       REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS}
       UVICORN_HOST: "0.0.0.0"
       UVICORN_PORT: "8000"
-      #CORS_ORIGINS: ${CORS_ORIGINS}
+      # Upewnij się, że backend jest skonfigurowany z prefixem /api/v1,
+      # np. w FastAPI: app = FastAPI(root_path="/api/v1") lub router z prefixem.
     ports:
       - "8000:8000"
     depends_on:
@@ -55,6 +56,10 @@ services:
       container_name: dekorillo-frontend
       restart: unless-stopped
       environment:
+        # Front używa tego base URL do Cart API:
+        # POST   {VITE_API_BASE_URL}/cart/
+        # GET    {VITE_API_BASE_URL}/cart/
+        # POST   {VITE_API_BASE_URL}/cart/items
         VITE_API_BASE_URL: "http://dekorillo-backend:8000/api/v1"
       ports:
         - "3000:3000"

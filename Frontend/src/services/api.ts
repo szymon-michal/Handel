@@ -1,6 +1,32 @@
-import { ApiResponse, PaginatedResponse, User, Product, Category, Tag, Cart, CartItem, Order, CustomDesign, Address, Review, ProductVariant, ParcelLocker } from '../types/api';
+import { ApiResponse, PaginatedResponse, User, Product, Category, Tag, Cart, CartItem, Order, CustomDesign, Address, Review, ProductVariant, ParcelLocker, AuthTokens, RefreshTokenResponse } from '../types/api';
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1').replace(/\/$/, '');
+const DEFAULT_RELATIVE_BASE_URL = '/api/v1';
+const DEFAULT_ABSOLUTE_BASE_URL = 'http://localhost:8000/api/v1';
+
+const resolveBaseUrl = () => {
+  const envBase = import.meta.env.VITE_API_BASE_URL?.trim();
+  if (envBase) {
+    if (
+      typeof window !== 'undefined' &&
+      envBase.includes('dekorillo-backend') &&
+      window.location.hostname !== 'dekorillo-backend'
+    ) {
+      return import.meta.env.DEV ? DEFAULT_RELATIVE_BASE_URL : DEFAULT_ABSOLUTE_BASE_URL;
+    }
+    return envBase;
+  }
+
+  if (import.meta.env.DEV) {
+    return DEFAULT_RELATIVE_BASE_URL;
+  }
+
+  return DEFAULT_ABSOLUTE_BASE_URL;
+};
+
+const API_BASE_URL = resolveBaseUrl();
+
+const ACCESS_TOKEN_KEY = 'accessToken';
+const REFRESH_TOKEN_KEY = 'refreshToken';
 
 class ApiClient {
   private baseUrl: string;
@@ -9,41 +35,103 @@ class ApiClient {
     this.baseUrl = baseUrl;
   }
 
-  private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  private async refreshAccessToken(): Promise<string | null> {
+    const refreshToken = typeof localStorage !== 'undefined' ? localStorage.getItem(REFRESH_TOKEN_KEY) : null;
+    if (!refreshToken) return null;
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+        credentials: 'include',
+      });
+
+      if (!res.ok) {
+        return null;
+      }
+
+      const data = await res.json();
+      const newAccessToken = (data as any).accessToken ?? (data as any).token ?? null;
+      if (newAccessToken && typeof localStorage !== 'undefined') {
+        localStorage.setItem(ACCESS_TOKEN_KEY, newAccessToken);
+      }
+      return newAccessToken;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  private async request<T>(endpoint: string, options: RequestInit = {}, hasRetried = false): Promise<T> {
     const url = endpoint.startsWith('http')
       ? endpoint
       : `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
-    const headers: HeadersInit = {
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    const method = options.method ?? 'GET';
+    const body = options.body;
+    const isFormData = body instanceof FormData;
+
+    const token = typeof localStorage !== 'undefined' ? localStorage.getItem(ACCESS_TOKEN_KEY) : null;
+
+    const requestHeaders: HeadersInit = {
+      ...(body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers || {}),
     };
 
-    const response = await fetch(url, {
+    const response = await fetch(url.toString(), {
+      method,
+      headers: requestHeaders,
+      body,
+      signal: options?.signal,
       credentials: 'include',
-      ...options,
-      headers,
     });
 
+    if (response.status === 401 && !hasRetried) {
+      const refreshed = await this.refreshAccessToken();
+      if (refreshed) {
+        return this.request<T>(endpoint, options, true);
+      }
+    }
+
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({ message: 'Network error' }));
+      // Some error responses may be empty; guard json parsing
+      const errorData = await response
+        .json()
+        .catch(() => ({ message: 'Network error' }));
       throw new Error(errorData.message || `HTTP ${response.status}`);
     }
 
-    return await response.json();
+    // 204 No Content should not be parsed as JSON
+    if (response.status === 204) {
+      return null as unknown as T;
+    }
+
+    // If response has no body, return null
+    const text = await response.text();
+    if (!text) {
+      return null as unknown as T;
+    }
+
+    return JSON.parse(text) as T;
+  }
+
+  private appendSessionId(endpoint: string, token?: string | null) {
+    if (!token) return endpoint;
+    return `${endpoint}${endpoint.includes('?') ? '&' : '?'}sessionId=${encodeURIComponent(token)}`;
   }
 
 
   // Auth endpoints
   auth = {
     register: (data: { email: string; password: string; firstName: string; lastName: string; phone?: string }) =>
-      this.request<ApiResponse<User>>('/auth/register', {
+      this.request<ApiResponse<User> | User>('/auth/register', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
 
     login: (data: { email: string; password: string }) =>
-      this.request<ApiResponse<User>>('/auth/login', {
+      this.request<AuthTokens>('/auth/login', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
@@ -52,16 +140,17 @@ class ApiClient {
       this.request<ApiResponse<null>>('/auth/logout', { method: 'POST' }),
 
     getMyAccount: () =>
-      this.request<ApiResponse<User>>('/auth/my-account'),
+      this.request<ApiResponse<User> | User>('/auth/my-account'),
 
     refreshToken: () =>
-      this.request<ApiResponse<User>>('/auth/refresh', { method: 'POST' }),
+      this.request<RefreshTokenResponse>('/auth/refresh', { method: 'POST' }),
   };
 
   // User endpoints
   users = {
+    // Backend nie ma GET /users/my-account, tylko /auth/my-account
     getMyAccount: () =>
-      this.request<ApiResponse<User>>('/users/my-account'),
+      this.request<ApiResponse<User> | User>('/auth/my-account'),
 
     updateMyAccount: (data: Partial<User>) =>
       this.request<ApiResponse<User>>('/users/my-account', {
@@ -99,8 +188,12 @@ class ApiClient {
       this.request<ApiResponse<Product[]>>('/users/my-account/favorites'),
 
     addToFavorites: (productId: string) =>
-      this.request<ApiResponse<null>>(`/users/my-account/favorites/${productId}`, {
+      this.request<ApiResponse<null>>('/users/my-account/favorites', {
         method: 'POST',
+        body: JSON.stringify({ productId }),
+        headers: {
+          'Content-Type': 'application/json',
+        },
       }),
 
     removeFromFavorites: (productId: string) =>
@@ -160,34 +253,50 @@ class ApiClient {
    // Cart endpoints
   cart = {
     // GET /cart – JWT (zalogowany) albo Cart-Token (gość)
-    getCart: (guestCartToken?: string | null) => {
-      const headers: Record<string, string> = {};
-      if (guestCartToken) {
-        headers['Cart-Token'] = guestCartToken;
-      }
-
-      return this.request<ApiResponse<Cart>>('/cart', {
-        headers,
-      });
-    },
+    getCart: (guestCartToken?: string | null) =>
+      this.request<ApiResponse<Cart>>(this.appendSessionId('/cart', guestCartToken)),
 
     // POST /cart – utworzenie koszyka gościa (opcjonalnie z sessionId)
     createGuestCart: (sessionId?: string) =>
       this.request<ApiResponse<Cart>>('/cart', {
         method: 'POST',
-        body: sessionId ? JSON.stringify({ sessionId }) : undefined,
+        body: JSON.stringify({
+          sessionId:
+            sessionId ??
+            (typeof crypto !== 'undefined' && 'randomUUID' in crypto
+              ? `guest-${crypto.randomUUID()}`
+              : `guest-${Date.now()}`),
+        }),
       }),
 
     // POST /cart/items – dodanie produktu, identyfikacja po JWT albo Cart-Token
-    addItem: (
-      data: { productId: string; variantId?: string; quantity: number },
+    addItem: async (
+      data: { productId: string | number; variantId?: string | number; quantity: number },
       guestCartToken?: string | null
-    ) =>
-      this.request<ApiResponse<CartItem>>('/cart/items', {
+    ) => {
+      const payload = { ...data };
+
+      if (!payload.variantId) {
+        try {
+          const variantsResponse = await this.products.getProductVariants(String(payload.productId));
+          const variants =
+            (variantsResponse as any).items ??
+            (variantsResponse as any).data ??
+            variantsResponse ??
+            [];
+          if (variants.length > 0) {
+            payload.variantId = variants[0].id;
+          }
+        } catch (error) {
+          console.warn('[apiClient.cart.addItem] Failed to auto-select variant:', error);
+        }
+      }
+
+      return this.request<ApiResponse<CartItem>>(this.appendSessionId('/cart/items', guestCartToken), {
         method: 'POST',
-        headers: guestCartToken ? { 'Cart-Token': guestCartToken } : undefined,
-        body: JSON.stringify(data),
-      }),
+        body: JSON.stringify(payload),
+      });
+    },
 
     // PATCH /cart/items/{itemId} – zmiana ilości
     updateItem: (
@@ -195,17 +304,15 @@ class ApiClient {
       data: { quantity: number },
       guestCartToken?: string | null
     ) =>
-      this.request<ApiResponse<CartItem>>(`/cart/items/${itemId}`, {
+      this.request<ApiResponse<CartItem>>(this.appendSessionId(`/cart/items/${itemId}`, guestCartToken), {
         method: 'PATCH',
-        headers: guestCartToken ? { 'Cart-Token': guestCartToken } : undefined,
         body: JSON.stringify(data),
       }),
 
     // DELETE /cart/items/{itemId}
     removeItem: (itemId: string, guestCartToken?: string | null) =>
-      this.request<ApiResponse<null>>(`/cart/items/${itemId}`, {
+      this.request<ApiResponse<null>>(this.appendSessionId(`/cart/items/${itemId}`, guestCartToken), {
         method: 'DELETE',
-        headers: guestCartToken ? { 'Cart-Token': guestCartToken } : undefined,
       }),
 
     // POST /cart/merge – po zalogowaniu, scalanie z koszykiem zalogowanego
@@ -223,12 +330,28 @@ class ApiClient {
       this.request<ApiResponse<any>>('/checkout/summary'),
 
     createOrder: (data: {
-      shippingAddressId: string;
-      billingAddressId: string;
-      paymentMethod: string;
+      cartId: number;
       shippingMethod: string;
+      paymentMethod: string;
+      shippingAddress: {
+        firstName: string;
+        lastName: string;
+        street: string;
+        postalCode: string;
+        city: string;
+        country: string;
+      };
+      billingAddress: {
+        firstName: string;
+        lastName: string;
+        street: string;
+        postalCode: string;
+        city: string;
+        country: string;
+      };
+      parcelLockerId?: number;
     }) =>
-      this.request<ApiResponse<Order>>('/checkout', {
+      this.request<ApiResponse<Order>>('/orders', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
@@ -263,7 +386,7 @@ class ApiClient {
     getDesigns: () =>
       this.request<ApiResponse<CustomDesign>>('/custom-designs'),
 
-    createDesign: (data: { title: string; description: string; designDetails?: string }) =>
+    createDesign: (data: { title: string; description: string; baseProductId?: number; variantId?: number; fileUrl?: string }) =>
       this.request<ApiResponse<CustomDesign>>('/custom-designs', {
         method: 'POST',
         body: JSON.stringify(data),

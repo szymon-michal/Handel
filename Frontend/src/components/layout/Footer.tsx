@@ -82,29 +82,34 @@ export const Footer: React.FC = () => {
           <div className="space-y-4">
             <h3 className="text-lg font-semibold">Contact Info</h3>
             <div className="space-y-3 text-sm">
-              <div className="flex items-center space-x-3">
+              <a href="mailto:kontakt@dekorillo.com" className="flex items-center space-x-3 text-gray-300 hover:text-coral transition-colors duration-200">
                 <Mail className="h-4 w-4 text-coral" />
-                <span className="text-gray-300">contact@dekorillo.com</span>
-              </div>
-              <div className="flex items-center space-x-3">
+                <span>kontakt@dekorillo.com</span>
+              </a>
+              <a href="tel:+48123456789" className="flex items-center space-x-3 text-gray-300 hover:text-coral transition-colors duration-200">
                 <Phone className="h-4 w-4 text-coral" />
-                <span className="text-gray-300">+48 123 456 789</span>
-              </div>
-              <div className="flex items-center space-x-3">
+                <span>+48 123 456 789</span>
+              </a>
+              <a
+                href="https://maps.google.com/?q=Warsaw%20Poland"
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center space-x-3 text-gray-300 hover:text-coral transition-colors duration-200"
+              >
                 <MapPin className="h-4 w-4 text-coral" />
-                <span className="text-gray-300">Warsaw, Poland</span>
-              </div>
+                <span>Warszawa, Polska</span>
+              </a>
             </div>
 
             {/* Social Media */}
             <div className="flex space-x-4 pt-2">
-              <a href="#" className="text-gray-400 hover:text-coral transition-colors duration-200">
+              <a href="https://facebook.com/DekorilloArt" target="_blank" rel="noreferrer" className="text-gray-400 hover:text-coral transition-colors duration-200">
                 <Facebook className="h-5 w-5" />
               </a>
-              <a href="#" className="text-gray-400 hover:text-coral transition-colors duration-200">
+              <a href="https://instagram.com/DekorilloStudio" target="_blank" rel="noreferrer" className="text-gray-400 hover:text-coral transition-colors duration-200">
                 <Instagram className="h-5 w-5" />
               </a>
-              <a href="#" className="text-gray-400 hover:text-coral transition-colors duration-200">
+              <a href="https://twitter.com/Dekorillo" target="_blank" rel="noreferrer" className="text-gray-400 hover:text-coral transition-colors duration-200">
                 <Twitter className="h-5 w-5" />
               </a>
             </div>
@@ -126,7 +131,7 @@ export const Footer: React.FC = () => {
               </Link>
             </div>
             <p className="text-gray-400 text-sm">
-              © 2025 Dekorillo. All rights reserved.
+              © 2025 Dekorillo · Autor: Michał Krzeszowski.
             </p>
           </div>
         </div>

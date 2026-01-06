@@ -36,6 +36,7 @@ export const LoginPage: React.FC = () => {
 
     try {
       await login(formData.email, formData.password);
+      console.info('[Auth] Login successful for', formData.email);
       navigate(from, { replace: true });
     } catch (error) {
       console.error('Login failed:', error);

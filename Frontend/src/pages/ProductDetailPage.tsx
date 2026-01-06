@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Navigate } from 'react-router-dom';
-import { Heart, ShoppingCart, Star, Truck, Shield, RotateCcw } from 'lucide-react';
+import { Heart, ShoppingCart, Star, Truck, Shield, RotateCcw, CameraOff, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Product, ProductVariant, Review } from '../types/api';
 import { apiClient } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -21,6 +21,8 @@ export const ProductDetailPage: React.FC = () => {
   const [isFavorite, setIsFavorite] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
   const calculatePrice = () => {
     if (!product) return 0;
 
@@ -156,8 +158,15 @@ export const ProductDetailPage: React.FC = () => {
     }
   };
 
+  const handleOpenLightbox = (index: number) => {
+    if (!allImages.length) return;
+    setLightboxIndex(index);
+    setIsLightboxOpen(true);
+  };
 
-
+  const handleCloseLightbox = () => setIsLightboxOpen(false);
+  const goToPrevImage = () => setLightboxIndex((prev) => (prev - 1 + allImages.length) % allImages.length);
+  const goToNextImage = () => setLightboxIndex((prev) => (prev + 1) % allImages.length);
 
   const averageRating = reviews.length > 0 
     ? reviews.reduce((acc, review) => acc + review.rating, 0) / reviews.length 
@@ -167,35 +176,60 @@ export const ProductDetailPage: React.FC = () => {
   if (notFound || !product) return <Navigate to="/404" replace />;
 
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
-  const allImages = product.images.length > 0 ? product.images : [
-    { id: 'default', url: '/default-image.jpg', altText: product.name, isMain: true, sortOrder: 0 }
-  ];
+  const buildImageUrl = (url?: string) => {
+    if (!url) return '';
+    if (url.startsWith('http')) return url;
+    return `${API_BASE_URL.replace('/api/v1', '')}${url}`;
+  };
+  const productImages = product.images ?? [];
+  const allImages = productImages.length > 0 ? productImages : [];
+  const descriptionContent =
+    (product as any).descLong ??
+    product.description ??
+    (product as any).descShort ??
+    '';
+  const hasDescription = Boolean(descriptionContent?.trim());
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
         {/* Product Images */}
         <div className="space-y-4">
-          {/* Main Image */}
-          <div className="aspect-square rounded-lg overflow-hidden bg-gray-100">
-            <img
-              src={`${API_BASE_URL.replace('/api/v1', '')}${allImages[selectedImageIndex]?.url || '/default-image.jpg'}`}
-              alt={allImages[selectedImageIndex]?.altText || product.name}
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                const img = e.target as HTMLImageElement;
-                img.src = 'https://images.pexels.com/photos/1647976/pexels-photo-1647976.jpeg?auto=compress&cs=tinysrgb&w=800';
-              }}
-            />
+          <div className="aspect-square rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center">
+            {allImages.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => handleOpenLightbox(selectedImageIndex)}
+                className="w-full h-full"
+              >
+                <img
+                  src={buildImageUrl(allImages[selectedImageIndex]?.url) || 'https://images.pexels.com/photos/1647976/pexels-photo-1647976.jpeg?auto=compress&cs=tinysrgb&w=800'}
+                  alt={allImages[selectedImageIndex]?.altText || product.name}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    const img = e.target as HTMLImageElement;
+                    img.src = 'https://images.pexels.com/photos/1647976/pexels-photo-1647976.jpeg?auto=compress&cs=tinysrgb&w=800';
+                  }}
+                />
+              </button>
+            ) : (
+              <div className="text-center text-gray-500 space-y-2">
+                <CameraOff className="h-12 w-12 mx-auto text-gray-400" />
+                <p>Brak zdjęć produktu</p>
+              </div>
+            )}
           </div>
 
-          {/* Thumbnail Images */}
           {allImages.length > 1 && (
             <div className="grid grid-cols-4 gap-2">
               {allImages.map((image, index) => (
                 <button
-                  key={image.id}
-                  onClick={() => setSelectedImageIndex(index)}
+                  type="button"
+                  key={image.id ?? index}
+                  onClick={() => {
+                    setSelectedImageIndex(index);
+                    handleOpenLightbox(index);
+                  }}
                   className={`aspect-square rounded-lg overflow-hidden border-2 transition-colors ${
                     index === selectedImageIndex
                       ? 'border-coral'
@@ -203,7 +237,7 @@ export const ProductDetailPage: React.FC = () => {
                   }`}
                 >
                   <img
-                    src={`${API_BASE_URL.replace('/api/v1', '')}${image.url}`}
+                    src={buildImageUrl(image.url) || 'https://images.pexels.com/photos/1647976/pexels-photo-1647976.jpeg?auto=compress&cs=tinysrgb&w=200'}
                     alt={image.altText || product.name}
                     className="w-full h-full object-cover"
                     onError={(e) => {
@@ -275,11 +309,6 @@ export const ProductDetailPage: React.FC = () => {
   )}
 </div>
 
-          </div>
-
-          {/* Description */}
-          <div className="prose prose-gray max-w-none">
-            <p className="text-gray-600">{product.description}</p>
           </div>
 
           {/* Variants */}
@@ -399,30 +428,54 @@ export const ProductDetailPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Reviews Section */}
-      {reviews.length > 0 && (
-        <div className="mt-16 border-t pt-16">
-          <div className="space-y-8">
-            <div>
-              <h2 className="text-2xl font-bold text-navy mb-4">Customer Reviews</h2>
-              <div className="flex items-center space-x-4">
-                <div className="flex items-center">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star
-                      key={i}
-                      className={`h-5 w-5 ${
-                        i < averageRating
-                          ? 'text-yellow-400 fill-current'
-                          : 'text-gray-300'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <span className="text-lg font-medium">{averageRating.toFixed(1)}</span>
-                <span className="text-gray-600">({reviews.length} reviews)</span>
-              </div>
-            </div>
+      <div className="mt-12">
+        <h2 className="text-2xl font-bold text-navy mb-4">Opis produktu</h2>
+        <div className="prose prose-gray max-w-none">
+          {hasDescription ? (
+            descriptionContent.includes('<') ? (
+              <div
+                className="text-gray-600"
+                dangerouslySetInnerHTML={{ __html: descriptionContent }}
+              />
+            ) : (
+              <p className="text-gray-600">{descriptionContent}</p>
+            )
+          ) : (
+            <p className="text-gray-600 italic">
+              Jeszcze nie ma opisu, ale dodamy go jak najszybciej. Miłych zakupów!
+            </p>
+          )}
+        </div>
+      </div>
 
+      {/* Reviews Section */}
+      <div className="mt-16 border-t pt-16">
+        <div className="space-y-8">
+          <div>
+            <h2 className="text-2xl font-bold text-navy mb-4">Customer Reviews</h2>
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <Star
+                    key={i}
+                    className={`h-5 w-5 ${
+                      i < averageRating
+                        ? 'text-yellow-400 fill-current'
+                        : 'text-gray-300'
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="text-lg font-medium">{averageRating.toFixed(1)}</span>
+              <span className="text-gray-600">({reviews.length} reviews)</span>
+            </div>
+          </div>
+
+          {reviews.length === 0 ? (
+            <p className="text-gray-600 italic">
+              Brak komentarzy — zostań pierwszym komentującym!
+            </p>
+          ) : (
             <div className="space-y-6">
               {reviews.map((review) => (
                 <div key={review.id} className="border-b pb-6 last:border-b-0">
@@ -455,7 +508,38 @@ export const ProductDetailPage: React.FC = () => {
                 </div>
               ))}
             </div>
-          </div>
+          )}
+        </div>
+      </div>
+
+      {isLightboxOpen && allImages.length > 0 && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-6">
+          <button
+            type="button"
+            onClick={handleCloseLightbox}
+            className="absolute top-4 right-4 text-white hover:text-coral"
+          >
+            <X className="h-6 w-6" />
+          </button>
+          <button
+            type="button"
+            onClick={goToPrevImage}
+            className="absolute left-4 text-white hover:text-coral"
+          >
+            <ChevronLeft className="h-10 w-10" />
+          </button>
+          <img
+            src={buildImageUrl(allImages[lightboxIndex]?.url)}
+            alt={allImages[lightboxIndex]?.altText || product.name}
+            className="max-h-[80vh] max-w-[80vw] object-contain rounded-lg shadow-2xl"
+          />
+          <button
+            type="button"
+            onClick={goToNextImage}
+            className="absolute right-4 text-white hover:text-coral"
+          >
+            <ChevronRight className="h-10 w-10" />
+          </button>
         </div>
       )}
     </div>

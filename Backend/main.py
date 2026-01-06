@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
+from sqlalchemy import text
 from app.core.database import engine, Base
 from app.api.api_v1.api import api_router
 from app.core.logging_config import setup_logging
@@ -19,6 +20,23 @@ upload_dir = Path(settings.UPLOAD_DIR)
 upload_dir.mkdir(exist_ok=True)
 (upload_dir / "products").mkdir(exist_ok=True)
 (upload_dir / "custom_designs").mkdir(exist_ok=True)
+
+# Schema guard: ensure new columns exist for custom design cart items
+def ensure_schema_patches():
+        with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE cart_items ADD COLUMN IF NOT EXISTS custom_design_id BIGINT"))
+                conn.execute(text("ALTER TABLE cart_items ADD COLUMN IF NOT EXISTS status VARCHAR(30)"))
+                # Add FK only if column exists; IF NOT EXISTS is not supported for FK, so guard with try/except
+                try:
+                        conn.execute(text(
+                                "ALTER TABLE cart_items ADD CONSTRAINT IF NOT EXISTS cart_items_custom_design_id_fkey "
+                                "FOREIGN KEY (custom_design_id) REFERENCES custom_designs(id) ON DELETE SET NULL"
+                        ))
+                except Exception:
+                        pass
+
+# Run schema patch before app init
+ensure_schema_patches()
 
 # Create FastAPI application
 app = FastAPI(

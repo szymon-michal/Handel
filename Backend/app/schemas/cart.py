@@ -7,6 +7,8 @@ class CartItemCreate(BaseModel):
     productId: int
     variantId: int
     quantity: int
+    customDesignId: Optional[int] = None
+    status: Optional[str] = None
 
 class CartItemUpdate(BaseModel):
     quantity: int
@@ -20,6 +22,9 @@ class CartItemResponse(BaseModel):
     quantity: int
     unitPrice: Decimal
     totalPrice: Decimal
+    customDesignId: Optional[int] = None
+    status: Optional[str] = None
+    isPendingQuote: bool = False
 
     class Config:
         from_attributes = True
@@ -34,6 +39,7 @@ class CartResponse(BaseModel):
     shippingCostEstimate: Decimal
     totalAmount: Decimal
     updatedAt: datetime
+    hasPendingCustomDesign: bool = False
 
     class Config:
         from_attributes = True

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Cart } from '../types/api';
 import { apiClient } from '../services/api';
 import { useAuth } from './AuthContext';
@@ -11,6 +11,7 @@ interface CartContextType {
   removeFromCart: (itemId: string) => Promise<void>;
   clearCart: () => void;
   refreshCart: () => Promise<void>;
+  mergeGuestCart: (guestCartToken: string) => Promise<void>;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -23,122 +24,108 @@ export const useCart = () => {
   return context;
 };
 
-const GUEST_CART_TOKEN_KEY = 'dek_guest_cart_token';
+const GUEST_CART_TOKEN_KEY = 'dekorillo_cart_token';
 
-export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const CartProvider = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated } = useAuth();
+  const [guestCartToken, setGuestCartToken] = useState<string | null>(() =>
+    localStorage.getItem(GUEST_CART_TOKEN_KEY)
+  );
   const [cart, setCart] = useState<Cart | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const { isAuthenticated } = useAuth();
 
-  const [guestCartToken, setGuestCartToken] = useState<string | null>(() => {
-    if (typeof window === 'undefined') return null;
-    return localStorage.getItem(GUEST_CART_TOKEN_KEY);
-  });
+  const persistGuestCartToken = useCallback((token: string | null) => {
+    if (token) {
+      localStorage.setItem(GUEST_CART_TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(GUEST_CART_TOKEN_KEY);
+    }
+    setGuestCartToken(token);
+  }, []);
 
-  // helper: utworzenie koszyka gościa przy pierwszej akcji
-  const ensureGuestCart = async (): Promise<string | null> => {
-    if (isAuthenticated) return null;
-
+  const ensureGuestCartToken = useCallback(async () => {
+    if (isAuthenticated) {
+      return null;
+    }
     if (guestCartToken) {
       return guestCartToken;
     }
+    const response = await apiClient.cart.createGuestCart();
+    const cartData = (response as any).data ?? response ?? null;
+    const token = cartData?.cartToken ?? null;
+    persistGuestCartToken(token);
+    return token;
+  }, [guestCartToken, isAuthenticated, persistGuestCartToken]);
 
+  const refreshCart = useCallback(async () => {
+    setIsLoading(true);
     try {
-      const sessionId = `guest-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      const response = await apiClient.cart.createGuestCart(sessionId);
-
-      const tokenFromResponse =
-        (response as any).data?.cartToken ?? (response as any).cartToken;
-
-      if (!tokenFromResponse) {
-        console.warn('Cart created but no cartToken returned from backend');
-        return null;
-      }
-
-      localStorage.setItem(GUEST_CART_TOKEN_KEY, tokenFromResponse);
-      setGuestCartToken(tokenFromResponse);
-      return tokenFromResponse;
+      const token = isAuthenticated ? null : await ensureGuestCartToken();
+      const response = await apiClient.cart.getCart(isAuthenticated ? undefined : token ?? undefined);
+      const cartData = (response as any).data ?? response ?? null;
+      setCart(cartData);
     } catch (error) {
-      console.error('Failed to create guest cart:', error);
-      return null;
-    }
-  };
-
-  const refreshCart = async () => {
-    try {
-      setIsLoading(true);
-      const response = await apiClient.cart.getCart(
-        isAuthenticated ? null : guestCartToken
-      );
-      setCart(response.data);
-    } catch (error) {
-      console.error('Failed to fetch cart:', error);
+      console.error('Failed to refresh cart:', error);
       setCart(null);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [ensureGuestCartToken, isAuthenticated]);
 
-  const mergeGuestCart = async () => {
-    if (!guestCartToken) return;
-
-    try {
+  const mergeGuestCart = useCallback(
+    async (token: string) => {
+      if (!token) return;
       setIsLoading(true);
-      const response = await apiClient.cart.mergeCart(guestCartToken);
-      setCart(response.data);
-
-      localStorage.removeItem(GUEST_CART_TOKEN_KEY);
-      setGuestCartToken(null);
-    } catch (error) {
-      console.error('Failed to merge cart:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // Po zmianie auth/guest token – odśwież koszyk
-  useEffect(() => {
-    // Zalogowany bez guestCartToken -> pobierz koszyk użytkownika
-    if (isAuthenticated && !guestCartToken) {
-      void refreshCart();
-      return;
-    }
-
-    // Gość z istniejącym tokenem -> pobierz koszyk gościa
-    if (!isAuthenticated && guestCartToken) {
-      void refreshCart();
-    }
-  }, [isAuthenticated, guestCartToken]);
-
-  // Po zalogowaniu z istniejącym koszykiem gościa -> merge
-  useEffect(() => {
-    if (isAuthenticated && guestCartToken) {
-      void mergeGuestCart();
-    }
-  }, [isAuthenticated, guestCartToken]);
-
-  const addToCart = async (productId: string, variantId?: string, quantity: number = 1) => {
-    try {
-      setIsLoading(true);
-
-      let tokenToUse: string | null = null;
-      if (!isAuthenticated) {
-        tokenToUse = await ensureGuestCart();
+      try {
+        const response = await apiClient.cart.mergeCart(token);
+        const cartData = (response as any).data ?? response ?? null;
+        setCart(cartData);
+        persistGuestCartToken(null);
+      } catch (error) {
+        console.error('Failed to merge guest cart:', error);
+        throw error;
+      } finally {
+        setIsLoading(false);
       }
+    },
+    [persistGuestCartToken]
+  );
 
-      await apiClient.cart.addItem(
-        { productId, variantId, quantity },
-        isAuthenticated ? null : tokenToUse
-      );
-
+  useEffect(() => {
+    const syncCart = async () => {
+      if (isAuthenticated && guestCartToken) {
+        try {
+          await mergeGuestCart(guestCartToken);
+        } catch {
+          await refreshCart();
+        }
+        return;
+      }
       await refreshCart();
-    } catch (error) {
-      console.error('Failed to add to cart:', error);
-      throw error;
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    };
+
+    syncCart();
+  }, [isAuthenticated, guestCartToken, mergeGuestCart, refreshCart]);
+
+  const addToCart = useCallback(
+    async (productId: string | number, variantId?: string | number, quantity = 1) => {
+      setIsLoading(true);
+      try {
+        const token = isAuthenticated ? null : await ensureGuestCartToken();
+        await apiClient.cart.addItem(
+          { productId, variantId, quantity },
+          isAuthenticated ? null : token
+        );
+        await refreshCart();
+      } catch (error) {
+        console.error('Failed to add to cart:', error);
+        throw error;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [ensureGuestCartToken, isAuthenticated, refreshCart]
+  );
 
   const updateCartItem = async (itemId: string, quantity: number) => {
     try {
@@ -186,6 +173,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     removeFromCart,
     clearCart,
     refreshCart,
+    mergeGuestCart,
   };
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

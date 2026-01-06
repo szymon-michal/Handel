@@ -22,7 +22,7 @@ export const ProductsPage: React.FC = () => {
 
   const { isAuthenticated } = useAuth();
 
-  const itemsPerPage = 6;
+  const itemsPerPage = 8;
   const currentPage = parseInt(searchParams.get('page') || '1');
 
 const getNormalizedSort = (value: string | null) => {
@@ -108,9 +108,9 @@ const loadProducts = async () => {
     });
 
     const response = await apiClient.products.getProducts({
-      page: currentPage,      // page=1 -> jak w Postmanie
-      size: itemsPerPage,     // np. 6
-      ...filters,             // sort domyślnie = createdAt,desc
+      page: Math.max(0, currentPage - 1),
+      size: itemsPerPage,
+      ...filters,
     });
 
     const items =

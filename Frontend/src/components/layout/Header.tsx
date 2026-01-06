@@ -4,6 +4,7 @@ import { Search, ShoppingCart, User, Heart, Menu, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCart } from '../../contexts/CartContext';
 import { Button } from '../ui/Button';
+import { ProductSearch } from '../search/ProductSearch';
 
 export const Header: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -11,13 +12,21 @@ export const Header: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
   const { cart } = useCart();
 
-  const cartItemCount = cart?.itemCount || 0;
+  const cartItemCount = cart?.itemCount ?? cart?.items?.reduce((sum, item) => sum + (item.quantity ?? 0), 0) ?? 0;
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
       // Navigate to search results
       window.location.href = `/search?q=${encodeURIComponent(searchQuery.trim())}`;
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch (error) {
+      console.error('Failed to logout:', error);
     }
   };
 
@@ -136,16 +145,12 @@ export const Header: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="flex space-x-2">
-                <Link to="/login">
-                  <Button variant="ghost" size="sm">
-                    Login
-                  </Button>
+              <div className="flex items-center gap-3">
+                <Link to="/login" className="text-gray-600 hover:text-navy">
+                  Login
                 </Link>
                 <Link to="/register">
-                  <Button size="sm">
-                    Sign Up
-                  </Button>
+                  <Button size="sm">Sign up</Button>
                 </Link>
               </div>
             )}

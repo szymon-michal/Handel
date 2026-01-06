@@ -67,17 +67,15 @@ def get_products(
     
     # Apply sorting
     if sort:
-        sort_field, sort_order = sort.split(",")
+        # accept "field,order" or just "field" (defaults to desc)
+        parts = sort.split(",")
+        sort_field = parts[0]
+        sort_order = parts[1] if len(parts) > 1 else "desc"
+
         if sort_field == "price":
-            if sort_order == "asc":
-                query = query.order_by(Product.base_price.asc())
-            else:
-                query = query.order_by(Product.base_price.desc())
+            query = query.order_by(Product.base_price.asc() if sort_order == "asc" else Product.base_price.desc())
         elif sort_field == "createdAt":
-            if sort_order == "asc":
-                query = query.order_by(Product.created_at.asc())
-            else:
-                query = query.order_by(Product.created_at.desc())
+            query = query.order_by(Product.created_at.asc() if sort_order == "asc" else Product.created_at.desc())
     
     # Get total count
     total_items = query.count()

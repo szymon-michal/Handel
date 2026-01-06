@@ -12,6 +12,18 @@ export const HomePage: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Curated fallback artwork for homepage category tiles
+  const categoryImages: Record<string, string> = {
+    filmy: 'https://images.pexels.com/photos/7991579/pexels-photo-7991579.jpeg?auto=compress&cs=tinysrgb&w=900',
+    ksiazki: 'https://images.pexels.com/photos/1181675/pexels-photo-1181675.jpeg?auto=compress&cs=tinysrgb&w=900',
+    gry: 'https://images.pexels.com/photos/3945653/pexels-photo-3945653.jpeg?auto=compress&cs=tinysrgb&w=900',
+    cytaty: 'https://images.pexels.com/photos/414645/pexels-photo-414645.jpeg?auto=compress&cs=tinysrgb&w=900',
+    akcja: 'https://images.pexels.com/photos/7991569/pexels-photo-7991569.jpeg?auto=compress&cs=tinysrgb&w=900',
+    komedia: 'https://images.pexels.com/photos/821754/pexels-photo-821754.jpeg?auto=compress&cs=tinysrgb&w=900',
+    fantastyka: 'https://images.pexels.com/photos/1912342/pexels-photo-1912342.jpeg?auto=compress&cs=tinysrgb&w=900',
+    historia: 'https://images.pexels.com/photos/220305/pexels-photo-220305.jpeg?auto=compress&cs=tinysrgb&w=900',
+  };
+
   useEffect(() => {
     loadHomeData();
   }, []);
@@ -130,7 +142,7 @@ export const HomePage: React.FC = () => {
               const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
               const imageUrl = category.imageUrl 
                 ? `${API_BASE_URL.replace('/api/v1', '')}${category.imageUrl}` 
-                : 'https://images.pexels.com/photos/1647976/pexels-photo-1647976.jpeg?auto=compress&cs=tinysrgb&w=400';
+                : categoryImages[category.slug] ?? categoryImages.filmy;
 
               return (
                 <Link

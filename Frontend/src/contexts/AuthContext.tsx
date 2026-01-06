@@ -2,6 +2,9 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User } from '../types/api';
 import { apiClient } from '../services/api';
 
+const ACCESS_TOKEN_KEY = 'accessToken';
+const REFRESH_TOKEN_KEY = 'refreshToken';
+
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
@@ -34,18 +37,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const checkAuthStatus = async () => {
-    // 1. Sprawdź czy w ogóle mamy token
-  const token = localStorage.getItem('accessToken');
-
-  if (!token) {
-    // Brak tokena -> nie wołamy /auth/my-account, po prostu kończymy loading
-    setIsLoading(false);
-    return;
-  }
     try {
       setIsLoading(true);
       const response = await apiClient.auth.getMyAccount();
-      setUser(response.data);
+      const payload = (response as any).data ?? response;
+      setUser(payload as User);
     } catch (error) {
       console.log('User not authenticated');
       setUser(null);
@@ -57,7 +53,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (email: string, password: string) => {
     try {
       const response = await apiClient.auth.login({ email, password });
-      setUser(response.data);
+      const payload = (response as any).data ?? response;
+      const { accessToken, refreshToken, user } = payload;
+      if (accessToken) localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+      if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+      setUser(user as User);
     } catch (error) {
       console.error('Login failed:', error);
       throw error;
@@ -66,8 +66,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const register = async (data: { email: string; password: string; firstName: string; lastName: string; phone?: string }) => {
     try {
-      const response = await apiClient.auth.register(data);
-      setUser(response.data);
+      await apiClient.auth.register(data);
+      // Backend register nie zwraca tokenów, więc od razu logujemy, by mieć dostęp do endpoints wymagających auth
+      await login(data.email, data.password);
     } catch (error) {
       console.error('Registration failed:', error);
       throw error;
@@ -81,13 +82,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.error('Logout failed:', error);
     } finally {
       setUser(null);
+      localStorage.removeItem(ACCESS_TOKEN_KEY);
+      localStorage.removeItem(REFRESH_TOKEN_KEY);
     }
   };
 
   const refreshUser = async () => {
     try {
       const response = await apiClient.auth.getMyAccount();
-      setUser(response.data);
+      const payload = (response as any).data ?? response;
+      setUser(payload as User);
     } catch (error) {
       console.error('Failed to refresh user:', error);
       setUser(null);

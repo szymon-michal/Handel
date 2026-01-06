@@ -1,4 +1,3 @@
-
 ## 1. Autoryzacja i użytkownicy
 
 ### POST `/auth/register`
@@ -1127,3 +1126,1692 @@ Jeśli chcesz, w kolejnym kroku mogę Ci:
 
 * rozpisać dokładnie **kontrakt dla jednego modułu** (np. tylko checkout) pod OpenAPI,
 * albo pomóc dobrać **konwencję nazewniczą statusów** (en/PL, snake/pascal) i typów (`product_type`, `shipping_method`, `payment_method`), żeby wszystko było spójne.
+
+## 6. Koszyk (`carts`, `cart_items`)
+
+Obsługa **użytkownika zalogowanego** i **gościa**:
+
+* dla zalogowanego – powiązanie z `user_id`,
+* dla gościa – `sessionId` albo `cartToken`.
+
+### POST `/cart`
+
+Utworzenie koszyka dla gościa (opcjonalne, można też tworzyć przy pierwszym dodaniu).
+
+**Body (opcjonalnie):**
+
+```json
+{
+  "sessionId": "anon-session-uuid"
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 500,
+  "cartToken": "random-cart-token",
+  "sessionId": "anon-session-uuid",
+  "createdAt": "2025-11-15T09:30:00Z"
+}
+```
+
+---
+
+### GET `/cart`
+
+Pobranie aktualnego koszyka (na podstawie JWT lub `Cart-Token` w headerze).
+
+**Response 200:**
+
+```json
+{
+  "id": 500,
+  "items": [
+    {
+      "id": 1,
+      "productId": 100,
+      "variantId": 1000,
+      "productName": "Plakat Star Wars - Minimalistyczny",
+      "variantDescription": "A3, papier matowy",
+      "quantity": 2,
+      "unitPrice": 69.99,
+      "totalPrice": 139.98
+    }
+  ],
+  "itemsAmount": 139.98,
+  "shippingCostEstimate": 15.00,
+  "totalAmount": 154.98,
+  "updatedAt": "2025-11-15T09:31:00Z"
+}
+```
+
+---
+
+### POST `/cart/items`
+
+Dodanie produktu do koszyka.
+
+**Body:**
+
+```json
+{
+  "productId": 100,
+  "variantId": 1000,
+  "quantity": 2
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 1,
+  "productId": 100,
+  "variantId": 1000,
+  "quantity": 2,
+  "unitPrice": 69.99,
+  "totalPrice": 139.98
+}
+```
+
+---
+
+### PATCH `/cart/items/{itemId}`
+
+Update ilości.
+
+**Body:**
+
+```json
+{
+  "quantity": 3
+}
+```
+
+**Response 200:**
+
+```json
+{
+  "id": 1,
+  "productId": 100,
+  "variantId": 1000,
+  "quantity": 3,
+  "unitPrice": 69.99,
+  "totalPrice": 209.97
+}
+```
+
+---
+
+### DELETE `/cart/items/{itemId}`
+
+**Response 204**
+
+---
+
+### POST `/cart/merge`
+
+Po zalogowaniu – scalenie koszyka gościa z koszykiem użytkownika.
+
+**Body:**
+
+```json
+{
+  "guestCartToken": "random-cart-token"
+}
+```
+
+**Response 200:** zwraca finalny cart:
+
+```json
+{
+  "id": 501,
+  "items": [ /* po merge */ ]
+}
+```
+
+---
+
+## 7. Custom designy (`custom_designs`)
+
+Statusy możesz traktować jako enum:
+`PENDING`, `IN_REVIEW`, `APPROVED`, `REJECTED`, `SENT`, `DELIVERED`.
+
+### GET `/custom-designs`
+
+Lista custom designów zalogowanego usera.
+
+**Response 200:**
+
+```json
+{
+  "items": [
+    {
+      "id": 200,
+      "baseProductId": 100,
+      "variantId": 1000,
+      "title": "Mój plakat z kotem",
+      "description": "Proszę dodać pastelowe kolory.",
+      "fileUrl": "/custom-designs/files/{id}",
+      "extraPrice": 40.00,
+      "status": "PENDING",
+      "createdAt": "2025-11-15T09:40:00Z"
+    }
+  ]
+}
+```
+
+---
+
+### POST `/custom-designs`
+
+Zgłoszenie customowego projektu. (Upload pliku możesz robić osobnym endpointem lub tu jako URL.)
+
+**Body:**
+
+```json
+{
+  "baseProductId": 100,
+  "variantId": 1000,
+  "title": "Mój plakat z kotem",
+  "description": "Pastelowe kolory, kameleon dekorator w rogu.",
+  "fileUrl": "https://cdn.dekorillo.pl/uploads/tmp/abc123.png"
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 200,
+  "baseProductId": 100,
+  "variantId": 1000,
+  "title": "Mój plakat z kotem",
+  "description": "Pastelowe kolory, kameleon dekorator w rogu.",
+  "fileUrl": "https://cdn.dekorillo.pl/uploads/tmp/abc123.png",
+  "previewUrl": null,
+  "extraPrice": 40.00,
+  "status": "PENDING"
+}
+```
+
+---
+
+### GET `/custom-designs/{id}`
+
+Szczegóły jednego custom designu.
+
+---
+
+### PATCH `/custom-designs/{id}`
+
+Update (np. opis, status – dla admina).
+
+**Body (przykład admin):**
+
+```json
+{
+  "status": "APPROVED",
+  "previewUrl": "https://cdn.dekorillo.pl/custom/200/preview.jpg",
+  "extraPrice": 50.00
+}
+```
+
+**Response 200:** zaktualizowany obiekt.
+
+---
+
+## 8. Paczkomaty (`parcel_lockers`)
+
+### GET `/parcel-lockers`
+
+Wyszukiwanie paczkomatów.
+
+**Query:**
+
+* `provider=inpost`
+* `city=Łódź`
+* `postalCode=90-100`
+* `active=true`
+
+**Response 200:**
+
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "provider": "INPOST",
+      "lockerCode": "LOD01A",
+      "name": "Łódź, ul. Kwiatowa 3",
+      "street": "Kwiatowa 3",
+      "postalCode": "90-100",
+      "city": "Łódź",
+      "lat": 51.759,
+      "lng": 19.458,
+      "active": true
+    }
+  ]
+}
+```
+
+---
+
+## 9. Zamówienia (`orders`, `order_items`, `order_addresses`)
+
+### POST `/checkout/summary`
+
+Wyliczenie podsumowania (bez tworzenia zamówienia – pre-checkout).
+
+**Body:**
+
+```json
+{
+  "cartId": 500,
+  "shippingMethod": "COURIER",
+  "paymentMethod": "ONLINE",
+  "shippingAddressId": 10,
+  "billingAddressId": 11,
+  "parcelLockerId": null
+}
+```
+
+**Response 200:**
+
+```json
+{
+  "itemsAmount": 139.98,
+  "shippingCost": 15.00,
+  "totalAmount": 154.98,
+  "currency": "PLN",
+  "estimatedDeliveryDate": "2025-11-20"
+}
+```
+
+---
+
+### POST `/orders`
+
+Finalne utworzenie zamówienia z koszyka.
+
+**Body:**
+
+```json
+{
+  "cartId": 500,
+  "shippingMethod": "COURIER",
+  "paymentMethod": "ONLINE",
+  "shippingAddress": {
+    "firstName": "Jan",
+    "lastName": "Kowalski",
+    "street": "Kwiatowa 1/2",
+    "postalCode": "90-100",
+    "city": "Łódź",
+    "country": "Polska"
+  },
+  "billingAddress": {
+    "firstName": "Jan",
+    "lastName": "Kowalski",
+    "street": "Długa 5",
+    "postalCode": "00-001",
+    "city": "Warszawa",
+    "country": "Polska"
+  },
+  "parcelLockerId": null
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 900,
+  "orderNumber": "DKR-2025-000123",
+  "status": "NEW",
+  "userId": 1,
+  "itemsAmount": 139.98,
+  "shippingCost": 15.00,
+  "totalAmount": 154.98,
+  "paymentMethod": "ONLINE",
+  "shippingMethod": "COURIER",
+  "createdAt": "2025-11-15T09:45:00Z",
+  "items": [
+    {
+      "id": 1,
+      "productId": 100,
+      "variantId": 1000,
+      "productName": "Plakat Star Wars - Minimalistyczny",
+      "variantDescription": "A3, papier matowy",
+      "quantity": 2,
+      "unitPrice": 69.99,
+      "totalPrice": 139.98,
+      "customDesignId": 200
+    }
+  ]
+}
+```
+
+*(Relacja z `order_item_custom_design` możesz mapować w polu `customDesignId`.)*
+
+---
+
+### GET `/orders`
+
+Zamówienia zalogowanego usera.
+
+**Query:** `page`, `size`, `status` (np. `COMPLETED`, `CANCELLED`).
+
+**Response 200:**
+
+```json
+{
+  "page": 0,
+  "size": 10,
+  "totalItems": 3,
+  "totalPages": 1,
+  "items": [
+    {
+      "id": 900,
+      "orderNumber": "DKR-2025-000123",
+      "status": "PAID",
+      "totalAmount": 154.98,
+      "createdAt": "2025-11-15T09:45:00Z"
+    }
+  ]
+}
+```
+
+---
+
+### GET `/orders/{orderNumber}`
+
+Szczegóły zamówienia.
+
+**Response 200:**
+
+```json
+{
+  "id": 900,
+  "orderNumber": "DKR-2025-000123",
+  "status": "PAID",
+  "totalAmount": 154.98,
+  "itemsAmount": 139.98,
+  "shippingCost": 15.00,
+  "paymentMethod": "ONLINE",
+  "shippingMethod": "COURIER",
+  "createdAt": "2025-11-15T09:45:00Z",
+  "shippingAddress": {
+    "firstName": "Jan",
+    "lastName": "Kowalski",
+    "street": "Kwiatowa 1/2",
+    "postalCode": "90-100",
+    "city": "Łódź",
+    "country": "Polska"
+  },
+  "billingAddress": {
+    "firstName": "Jan",
+    "lastName": "Kowalski",
+    "street": "Długa 5",
+    "postalCode": "00-001",
+    "city": "Warszawa",
+    "country": "Polska"
+  },
+  "items": [
+    {
+      "id": 1,
+      "productId": 100,
+      "variantId": 1000,
+      "productName": "Plakat Star Wars - Minimalistyczny",
+      "variantDescription": "A3, papier matowy",
+      "quantity": 2,
+      "unitPrice": 69.99,
+      "totalPrice": 139.98,
+      "customDesignId": 200
+    }
+  ]
+}
+```
+
+---
+
+## 10. Płatności (`payments`)
+
+### POST `/payments/init`
+
+Inicjacja płatności (np. przekierowanie do bramki).
+
+**Body:**
+
+```json
+{
+  "orderNumber": "DKR-2025-000123",
+  "paymentMethod": "ONLINE",
+  "provider": "PRZELEWY24",
+  "blikCode": null
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 1000,
+  "orderNumber": "DKR-2025-000123",
+  "status": "PENDING",
+  "amount": 154.98,
+  "currency": "PLN",
+  "provider": "PRZELEWY24",
+  "paymentUrl": "https://pay.example.com/session/abc123"
+}
+```
+
+---
+
+### POST `/payments/webhook/{provider}`
+
+Webhook od operatora płatności (używany przez provider; ty tylko opisujesz).
+
+**Body:** raw payload providera.
+**Response 200/204**
+
+---
+
+### GET `/payments/{orderNumber}`
+
+Status płatności.
+
+**Response 200:**
+
+```json
+{
+  "orderNumber": "DKR-2025-000123",
+  "status": "PAID",
+  "amount": 154.98,
+  "provider": "PRZELEWY24",
+  "providerPaymentId": "p24-xyz",
+  "createdAt": "2025-11-15T09:47:00Z"
+}
+```
+
+---
+
+## 11. Opinie o produktach (`product_reviews`)
+
+### GET `/products/{productId}/reviews`
+
+Lista opinii.
+
+**Query:** `page`, `size`, `sort=createdAt,desc`
+
+**Response 200:**
+
+```json
+{
+  "page": 0,
+  "size": 10,
+  "totalItems": 5,
+  "totalPages": 1,
+  "items": [
+    {
+      "id": 300,
+      "user": {
+        "id": 1,
+        "firstName": "Jan",
+        "lastName": "K."
+      },
+      "rating": 5,
+      "content": "Świetna jakość druku i papieru!",
+      "createdAt": "2025-11-10T12:00:00Z",
+      "isVerifiedPurchase": true
+    }
+  ]
+}
+```
+
+---
+
+### POST `/products/{productId}/reviews`
+
+Dodanie opinii (tylko jeśli user kupił, walidacja po stronie backendu).
+
+**Body:**
+
+```json
+{
+  "rating": 5,
+  "content": "Świetna jakość druku!"
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 301,
+  "rating": 5,
+  "content": "Świetna jakość druku!",
+  "createdAt": "2025-11-15T10:00:00Z",
+  "isVerifiedPurchase": true
+}
+```
+
+---
+
+## 12. Ustawienia (`settings`)
+
+### GET `/settings/public`
+
+Publiczne ustawienia sklepu z tabeli `settings` (np. minimalny próg darmowej dostawy, info o personalizacji).
+
+**Response 200:**
+
+```json
+{
+  "freeShippingThreshold": 200.00,
+  "currency": "PLN",
+  "supportEmail": "support@dekorillo.pl"
+}
+```
+
+---
+
+## 13. Admin (skrótowo)
+
+Możesz mieć osobny prefix `/admin` z rolą `ADMIN`:
+
+* `GET /admin/products` – lista produktów (z filtrami i sort).
+* `POST /admin/products` – tworzenie produktu.
+* `PUT /admin/products/{id}` – update produktu.
+* `POST /admin/products/{id}/images` – upload/ustawienie obrazków.
+Body (form-data):
+
+file – UploadFile (obowiązkowe)
+
+altText – string (opcjonalne)
+
+isMain – boolean (opcjonalne, domyślnie false)
+
+sortOrder – int (opcjonalne, domyślnie 0)
+
+imageType – string ("jpeg" | "png" | "gif" – możesz wyliczyć z MIME/rozszerzenia)
+
+Response 201:
+{
+  "id": 1,
+  "productId": 100,
+  "url": "/product-images/1",
+  "altText": "Główny plakat",
+  "isMain": true,
+  "sortOrder": 0,
+  "imageType": "jpeg"
+}
+
+* `POST /admin/products/{id}/variants` – dodanie wariantu.
+* `GET /admin/orders` – lista zamówień z filtrami (status, data, email).
+* `PATCH /admin/orders/{orderNumber}` – zmiana statusu (np. `SENT`, `DELIVERED`).
+* `GET /admin/custom-designs` – lista custom designów do review.
+* `PATCH /admin/custom-designs/{id}` – zmiana statusu (APPROVED/REJECTED/SENT/DELIVERED).
+
+---
+
+Jeśli chcesz, w kolejnym kroku mogę Ci:
+
+* rozpisać dokładnie **kontrakt dla jednego modułu** (np. tylko checkout) pod OpenAPI,
+* albo pomóc dobrać **konwencję nazewniczą statusów** (en/PL, snake/pascal) i typów (`product_type`, `shipping_method`, `payment_method`), żeby wszystko było spójne.
+
+## 6. Koszyk (`carts`, `cart_items`)
+
+Obsługa **użytkownika zalogowanego** i **gościa**:
+
+* dla zalogowanego – powiązanie z `user_id`,
+* dla gościa – `sessionId` albo `cartToken`.
+
+### POST `/cart`
+
+Utworzenie koszyka dla gościa (opcjonalne, można też tworzyć przy pierwszym dodaniu).
+
+**Body (opcjonalnie):**
+
+```json
+{
+  "sessionId": "anon-session-uuid"
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 500,
+  "cartToken": "random-cart-token",
+  "sessionId": "anon-session-uuid",
+  "createdAt": "2025-11-15T09:30:00Z"
+}
+```
+
+---
+
+### GET `/cart`
+
+Pobranie aktualnego koszyka (na podstawie JWT lub `Cart-Token` w headerze).
+
+**Response 200:**
+
+```json
+{
+  "id": 500,
+  "items": [
+    {
+      "id": 1,
+      "productId": 100,
+      "variantId": 1000,
+      "productName": "Plakat Star Wars - Minimalistyczny",
+      "variantDescription": "A3, papier matowy",
+      "quantity": 2,
+      "unitPrice": 69.99,
+      "totalPrice": 139.98
+    }
+  ],
+  "itemsAmount": 139.98,
+  "shippingCostEstimate": 15.00,
+  "totalAmount": 154.98,
+  "updatedAt": "2025-11-15T09:31:00Z"
+}
+```
+
+---
+
+### POST `/cart/items`
+
+Dodanie produktu do koszyka.
+
+**Body:**
+
+```json
+{
+  "productId": 100,
+  "variantId": 1000,
+  "quantity": 2
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 1,
+  "productId": 100,
+  "variantId": 1000,
+  "quantity": 2,
+  "unitPrice": 69.99,
+  "totalPrice": 139.98
+}
+```
+
+---
+
+### PATCH `/cart/items/{itemId}`
+
+Update ilości.
+
+**Body:**
+
+```json
+{
+  "quantity": 3
+}
+```
+
+**Response 200:**
+
+```json
+{
+  "id": 1,
+  "productId": 100,
+  "variantId": 1000,
+  "quantity": 3,
+  "unitPrice": 69.99,
+  "totalPrice": 209.97
+}
+```
+
+---
+
+### DELETE `/cart/items/{itemId}`
+
+**Response 204**
+
+---
+
+### POST `/cart/merge`
+
+Po zalogowaniu – scalenie koszyka gościa z koszykiem użytkownika.
+
+**Body:**
+
+```json
+{
+  "guestCartToken": "random-cart-token"
+}
+```
+
+**Response 200:** zwraca finalny cart:
+
+```json
+{
+  "id": 501,
+  "items": [ /* po merge */ ]
+}
+```
+
+---
+
+## 7. Custom designy (`custom_designs`)
+
+Statusy możesz traktować jako enum:
+`PENDING`, `IN_REVIEW`, `APPROVED`, `REJECTED`, `SENT`, `DELIVERED`.
+
+### GET `/custom-designs`
+
+Lista custom designów zalogowanego usera.
+
+**Response 200:**
+
+```json
+{
+  "items": [
+    {
+      "id": 200,
+      "baseProductId": 100,
+      "variantId": 1000,
+      "title": "Mój plakat z kotem",
+      "description": "Proszę dodać pastelowe kolory.",
+      "fileUrl": "/custom-designs/files/{id}",
+      "extraPrice": 40.00,
+      "status": "PENDING",
+      "createdAt": "2025-11-15T09:40:00Z"
+    }
+  ]
+}
+```
+
+---
+
+### POST `/custom-designs`
+
+Zgłoszenie customowego projektu. (Upload pliku możesz robić osobnym endpointem lub tu jako URL.)
+
+**Body:**
+
+```json
+{
+  "baseProductId": 100,
+  "variantId": 1000,
+  "title": "Mój plakat z kotem",
+  "description": "Pastelowe kolory, kameleon dekorator w rogu.",
+  "fileUrl": "https://cdn.dekorillo.pl/uploads/tmp/abc123.png"
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 200,
+  "baseProductId": 100,
+  "variantId": 1000,
+  "title": "Mój plakat z kotem",
+  "description": "Pastelowe kolory, kameleon dekorator w rogu.",
+  "fileUrl": "https://cdn.dekorillo.pl/uploads/tmp/abc123.png",
+  "previewUrl": null,
+  "extraPrice": 40.00,
+  "status": "PENDING"
+}
+```
+
+---
+
+### GET `/custom-designs/{id}`
+
+Szczegóły jednego custom designu.
+
+---
+
+### PATCH `/custom-designs/{id}`
+
+Update (np. opis, status – dla admina).
+
+**Body (przykład admin):**
+
+```json
+{
+  "status": "APPROVED",
+  "previewUrl": "https://cdn.dekorillo.pl/custom/200/preview.jpg",
+  "extraPrice": 50.00
+}
+```
+
+**Response 200:** zaktualizowany obiekt.
+
+---
+
+## 8. Paczkomaty (`parcel_lockers`)
+
+### GET `/parcel-lockers`
+
+Wyszukiwanie paczkomatów.
+
+**Query:**
+
+* `provider=inpost`
+* `city=Łódź`
+* `postalCode=90-100`
+* `active=true`
+
+**Response 200:**
+
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "provider": "INPOST",
+      "lockerCode": "LOD01A",
+      "name": "Łódź, ul. Kwiatowa 3",
+      "street": "Kwiatowa 3",
+      "postalCode": "90-100",
+      "city": "Łódź",
+      "lat": 51.759,
+      "lng": 19.458,
+      "active": true
+    }
+  ]
+}
+```
+
+---
+
+## 9. Zamówienia (`orders`, `order_items`, `order_addresses`)
+
+### POST `/checkout/summary`
+
+Wyliczenie podsumowania (bez tworzenia zamówienia – pre-checkout).
+
+**Body:**
+
+```json
+{
+  "cartId": 500,
+  "shippingMethod": "COURIER",
+  "paymentMethod": "ONLINE",
+  "shippingAddressId": 10,
+  "billingAddressId": 11,
+  "parcelLockerId": null
+}
+```
+
+**Response 200:**
+
+```json
+{
+  "itemsAmount": 139.98,
+  "shippingCost": 15.00,
+  "totalAmount": 154.98,
+  "currency": "PLN",
+  "estimatedDeliveryDate": "2025-11-20"
+}
+```
+
+---
+
+### POST `/orders`
+
+Finalne utworzenie zamówienia z koszyka.
+
+**Body:**
+
+```json
+{
+  "cartId": 500,
+  "shippingMethod": "COURIER",
+  "paymentMethod": "ONLINE",
+  "shippingAddress": {
+    "firstName": "Jan",
+    "lastName": "Kowalski",
+    "street": "Kwiatowa 1/2",
+    "postalCode": "90-100",
+    "city": "Łódź",
+    "country": "Polska"
+  },
+  "billingAddress": {
+    "firstName": "Jan",
+    "lastName": "Kowalski",
+    "street": "Długa 5",
+    "postalCode": "00-001",
+    "city": "Warszawa",
+    "country": "Polska"
+  },
+  "parcelLockerId": null
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 900,
+  "orderNumber": "DKR-2025-000123",
+  "status": "NEW",
+  "userId": 1,
+  "itemsAmount": 139.98,
+  "shippingCost": 15.00,
+  "totalAmount": 154.98,
+  "paymentMethod": "ONLINE",
+  "shippingMethod": "COURIER",
+  "createdAt": "2025-11-15T09:45:00Z",
+  "items": [
+    {
+      "id": 1,
+      "productId": 100,
+      "variantId": 1000,
+      "productName": "Plakat Star Wars - Minimalistyczny",
+      "variantDescription": "A3, papier matowy",
+      "quantity": 2,
+      "unitPrice": 69.99,
+      "totalPrice": 139.98,
+      "customDesignId": 200
+    }
+  ]
+}
+```
+
+*(Relacja z `order_item_custom_design` możesz mapować w polu `customDesignId`.)*
+
+---
+
+### GET `/orders`
+
+Zamówienia zalogowanego usera.
+
+**Query:** `page`, `size`, `status` (np. `COMPLETED`, `CANCELLED`).
+
+**Response 200:**
+
+```json
+{
+  "page": 0,
+  "size": 10,
+  "totalItems": 3,
+  "totalPages": 1,
+  "items": [
+    {
+      "id": 900,
+      "orderNumber": "DKR-2025-000123",
+      "status": "PAID",
+      "totalAmount": 154.98,
+      "createdAt": "2025-11-15T09:45:00Z"
+    }
+  ]
+}
+```
+
+---
+
+### GET `/orders/{orderNumber}`
+
+Szczegóły zamówienia.
+
+**Response 200:**
+
+```json
+{
+  "id": 900,
+  "orderNumber": "DKR-2025-000123",
+  "status": "PAID",
+  "totalAmount": 154.98,
+  "itemsAmount": 139.98,
+  "shippingCost": 15.00,
+  "paymentMethod": "ONLINE",
+  "shippingMethod": "COURIER",
+  "createdAt": "2025-11-15T09:45:00Z",
+  "shippingAddress": {
+    "firstName": "Jan",
+    "lastName": "Kowalski",
+    "street": "Kwiatowa 1/2",
+    "postalCode": "90-100",
+    "city": "Łódź",
+    "country": "Polska"
+  },
+  "billingAddress": {
+    "firstName": "Jan",
+    "lastName": "Kowalski",
+    "street": "Długa 5",
+    "postalCode": "00-001",
+    "city": "Warszawa",
+    "country": "Polska"
+  },
+  "items": [
+    {
+      "id": 1,
+      "productId": 100,
+      "variantId": 1000,
+      "productName": "Plakat Star Wars - Minimalistyczny",
+      "variantDescription": "A3, papier matowy",
+      "quantity": 2,
+      "unitPrice": 69.99,
+      "totalPrice": 139.98,
+      "customDesignId": 200
+    }
+  ]
+}
+```
+
+---
+
+## 10. Płatności (`payments`)
+
+### POST `/payments/init`
+
+Inicjacja płatności (np. przekierowanie do bramki).
+
+**Body:**
+
+```json
+{
+  "orderNumber": "DKR-2025-000123",
+  "paymentMethod": "ONLINE",
+  "provider": "PRZELEWY24",
+  "blikCode": null
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 1000,
+  "orderNumber": "DKR-2025-000123",
+  "status": "PENDING",
+  "amount": 154.98,
+  "currency": "PLN",
+  "provider": "PRZELEWY24",
+  "paymentUrl": "https://pay.example.com/session/abc123"
+}
+```
+
+---
+
+### POST `/payments/webhook/{provider}`
+
+Webhook od operatora płatności (używany przez provider; ty tylko opisujesz).
+
+**Body:** raw payload providera.
+**Response 200/204**
+
+---
+
+### GET `/payments/{orderNumber}`
+
+Status płatności.
+
+**Response 200:**
+
+```json
+{
+  "orderNumber": "DKR-2025-000123",
+  "status": "PAID",
+  "amount": 154.98,
+  "provider": "PRZELEWY24",
+  "providerPaymentId": "p24-xyz",
+  "createdAt": "2025-11-15T09:47:00Z"
+}
+```
+
+---
+
+## 11. Opinie o produktach (`product_reviews`)
+
+### GET `/products/{productId}/reviews`
+
+Lista opinii.
+
+**Query:** `page`, `size`, `sort=createdAt,desc`
+
+**Response 200:**
+
+```json
+{
+  "page": 0,
+  "size": 10,
+  "totalItems": 5,
+  "totalPages": 1,
+  "items": [
+    {
+      "id": 300,
+      "user": {
+        "id": 1,
+        "firstName": "Jan",
+        "lastName": "K."
+      },
+      "rating": 5,
+      "content": "Świetna jakość druku i papieru!",
+      "createdAt": "2025-11-10T12:00:00Z",
+      "isVerifiedPurchase": true
+    }
+  ]
+}
+```
+
+---
+
+### POST `/products/{productId}/reviews`
+
+Dodanie opinii (tylko jeśli user kupił, walidacja po stronie backendu).
+
+**Body:**
+
+```json
+{
+  "rating": 5,
+  "content": "Świetna jakość druku!"
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 301,
+  "rating": 5,
+  "content": "Świetna jakość druku!",
+  "createdAt": "2025-11-15T10:00:00Z",
+  "isVerifiedPurchase": true
+}
+```
+
+---
+
+## 12. Ustawienia (`settings`)
+
+### GET `/settings/public`
+
+Publiczne ustawienia sklepu z tabeli `settings` (np. minimalny próg darmowej dostawy, info o personalizacji).
+
+**Response 200:**
+
+```json
+{
+  "freeShippingThreshold": 200.00,
+  "currency": "PLN",
+  "supportEmail": "support@dekorillo.pl"
+}
+```
+
+---
+
+## 13. Admin (skrótowo)
+
+Możesz mieć osobny prefix `/admin` z rolą `ADMIN`:
+
+* `GET /admin/products` – lista produktów (z filtrami i sort).
+* `POST /admin/products` – tworzenie produktu.
+* `PUT /admin/products/{id}` – update produktu.
+* `POST /admin/products/{id}/images` – upload/ustawienie obrazków.
+Body (form-data):
+
+file – UploadFile (obowiązkowe)
+
+altText – string (opcjonalne)
+
+isMain – boolean (opcjonalne, domyślnie false)
+
+sortOrder – int (opcjonalne, domyślnie 0)
+
+imageType – string ("jpeg" | "png" | "gif" – możesz wyliczyć z MIME/rozszerzenia)
+
+Response 201:
+{
+  "id": 1,
+  "productId": 100,
+  "url": "/product-images/1",
+  "altText": "Główny plakat",
+  "isMain": true,
+  "sortOrder": 0,
+  "imageType": "jpeg"
+}
+
+* `POST /admin/products/{id}/variants` – dodanie wariantu.
+* `GET /admin/orders` – lista zamówień z filtrami (status, data, email).
+* `PATCH /admin/orders/{orderNumber}` – zmiana statusu (np. `SENT`, `DELIVERED`).
+* `GET /admin/custom-designs` – lista custom designów do review.
+* `PATCH /admin/custom-designs/{id}` – zmiana statusu (APPROVED/REJECTED/SENT/DELIVERED).
+
+---
+
+Jeśli chcesz, w kolejnym kroku mogę Ci:
+
+* rozpisać dokładnie **kontrakt dla jednego modułu** (np. tylko checkout) pod OpenAPI,
+* albo pomóc dobrać **konwencję nazewniczą statusów** (en/PL, snake/pascal) i typów (`product_type`, `shipping_method`, `payment_method`), żeby wszystko było spójne.
+
+## 6. Koszyk (`carts`, `cart_items`)
+
+Obsługa **użytkownika zalogowanego** i **gościa**:
+
+* dla zalogowanego – powiązanie z `user_id`,
+* dla gościa – `sessionId` albo `cartToken`.
+
+### POST `/cart`
+
+Utworzenie koszyka dla gościa (opcjonalne, można też tworzyć przy pierwszym dodaniu).
+
+**Body (opcjonalnie):**
+
+```json
+{
+  "sessionId": "anon-session-uuid"
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 500,
+  "cartToken": "random-cart-token",
+  "sessionId": "anon-session-uuid",
+  "createdAt": "2025-11-15T09:30:00Z"
+}
+```
+
+---
+
+### GET `/cart`
+
+Pobranie aktualnego koszyka (na podstawie JWT lub `Cart-Token` w headerze).
+
+**Response 200:**
+
+```json
+{
+  "id": 500,
+  "items": [
+    {
+      "id": 1,
+      "productId": 100,
+      "variantId": 1000,
+      "productName": "Plakat Star Wars - Minimalistyczny",
+      "variantDescription": "A3, papier matowy",
+      "quantity": 2,
+      "unitPrice": 69.99,
+      "totalPrice": 139.98
+    }
+  ],
+  "itemsAmount": 139.98,
+  "shippingCostEstimate": 15.00,
+  "totalAmount": 154.98,
+  "updatedAt": "2025-11-15T09:31:00Z"
+}
+```
+
+---
+
+### POST `/cart/items`
+
+Dodanie produktu do koszyka.
+
+**Body:**
+
+```json
+{
+  "productId": 100,
+  "variantId": 1000,
+  "quantity": 2
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 1,
+  "productId": 100,
+  "variantId": 1000,
+  "quantity": 2,
+  "unitPrice": 69.99,
+  "totalPrice": 139.98
+}
+```
+
+---
+
+### PATCH `/cart/items/{itemId}`
+
+Update ilości.
+
+**Body:**
+
+```json
+{
+  "quantity": 3
+}
+```
+
+**Response 200:**
+
+```json
+{
+  "id": 1,
+  "productId": 100,
+  "variantId": 1000,
+  "quantity": 3,
+  "unitPrice": 69.99,
+  "totalPrice": 209.97
+}
+```
+
+---
+
+### DELETE `/cart/items/{itemId}`
+
+**Response 204**
+
+---
+
+### POST `/cart/merge`
+
+Po zalogowaniu – scalenie koszyka gościa z koszykiem użytkownika.
+
+**Body:**
+
+```json
+{
+  "guestCartToken": "random-cart-token"
+}
+```
+
+**Response 200:** zwraca finalny cart:
+
+```json
+{
+  "id": 501,
+  "items": [ /* po merge */ ]
+}
+```
+
+---
+
+## 7. Custom designy (`custom_designs`)
+
+Statusy możesz traktować jako enum:
+`PENDING`, `IN_REVIEW`, `APPROVED`, `REJECTED`, `SENT`, `DELIVERED`.
+
+### GET `/custom-designs`
+
+Lista custom designów zalogowanego usera.
+
+**Response 200:**
+
+```json
+{
+  "items": [
+    {
+      "id": 200,
+      "baseProductId": 100,
+      "variantId": 1000,
+      "title": "Mój plakat z kotem",
+      "description": "Proszę dodać pastelowe kolory.",
+      "fileUrl": "/custom-designs/files/{id}",
+      "extraPrice": 40.00,
+      "status": "PENDING",
+      "createdAt": "2025-11-15T09:40:00Z"
+    }
+  ]
+}
+```
+
+---
+
+### POST `/custom-designs`
+
+Zgłoszenie customowego projektu. (Upload pliku możesz robić osobnym endpointem lub tu jako URL.)
+
+**Body:**
+
+```json
+{
+  "baseProductId": 100,
+  "variantId": 1000,
+  "title": "Mój plakat z kotem",
+  "description": "Pastelowe kolory, kameleon dekorator w rogu.",
+  "fileUrl": "https://cdn.dekorillo.pl/uploads/tmp/abc123.png"
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 200,
+  "baseProductId": 100,
+  "variantId": 1000,
+  "title": "Mój plakat z kotem",
+  "description": "Pastelowe kolory, kameleon dekorator w rogu.",
+  "fileUrl": "https://cdn.dekorillo.pl/uploads/tmp/abc123.png",
+  "previewUrl": null,
+  "extraPrice": 40.00,
+  "status": "PENDING"
+}
+```
+
+---
+
+### GET `/custom-designs/{id}`
+
+Szczegóły jednego custom designu.
+
+---
+
+### PATCH `/custom-designs/{id}`
+
+Update (np. opis, status – dla admina).
+
+**Body (przykład admin):**
+
+```json
+{
+  "status": "APPROVED",
+  "previewUrl": "https://cdn.dekorillo.pl/custom/200/preview.jpg",
+  "extraPrice": 50.00
+}
+```
+
+**Response 200:** zaktualizowany obiekt.
+
+---
+
+## 8. Paczkomaty (`parcel_lockers`)
+
+### GET `/parcel-lockers`
+
+Wyszukiwanie paczkomatów.
+
+**Query:**
+
+* `provider=inpost`
+* `city=Łódź`
+* `postalCode=90-100`
+* `active=true`
+
+**Response 200:**
+
+```json
+{
+  "items": [
+    {
+      "id": 1,
+      "provider": "INPOST",
+      "lockerCode": "LOD01A",
+      "name": "Łódź, ul. Kwiatowa 3",
+      "street": "Kwiatowa 3",
+      "postalCode": "90-100",
+      "city": "Łódź",
+      "lat": 51.759,
+      "lng": 19.458,
+      "active": true
+    }
+  ]
+}
+```
+
+---
+
+## 9. Zamówienia (`orders`, `order_items`, `order_addresses`)
+
+### POST `/checkout/summary`
+
+Wyliczenie podsumowania (bez tworzenia zamówienia – pre-checkout).
+
+**Body:**
+
+```json
+{
+  "cartId": 500,
+  "shippingMethod": "COURIER",
+  "paymentMethod": "ONLINE",
+  "shippingAddressId": 10,
+  "billingAddressId": 11,
+  "parcelLockerId": null
+}
+```
+
+**Response 200:**
+
+```json
+{
+  "itemsAmount": 139.98,
+  "shippingCost": 15.00,
+  "totalAmount": 154.98,
+  "currency": "PLN",
+  "estimatedDeliveryDate": "2025-11-20"
+}
+```
+
+---
+
+### POST `/orders`
+
+Finalne utworzenie zamówienia z koszyka.
+
+**Body:**
+
+```json
+{
+  "cartId": 500,
+  "shippingMethod": "COURIER",
+  "paymentMethod": "ONLINE",
+  "shippingAddress": {
+    "firstName": "Jan",
+    "lastName": "Kowalski",
+    "street": "Kwiatowa 1/2",
+    "postalCode": "90-100",
+    "city": "Łódź",
+    "country": "Polska"
+  },
+  "billingAddress": {
+    "firstName": "Jan",
+    "lastName": "Kowalski",
+    "street": "Długa 5",
+    "postalCode": "00-001",
+    "city": "Warszawa",
+    "country": "Polska"
+  },
+  "parcelLockerId": null
+}
+```
+
+**Response 201:**
+
+```json
+{
+  "id": 900,
+  "orderNumber": "DKR-2025-000123",
+  "status": "NEW",
+  "userId": 1,
+  "itemsAmount": 139.98,
+  "shippingCost": 15.00,
+  "totalAmount": 154.98,
+  "paymentMethod": "ONLINE",
+  "shippingMethod": "COURIER",
+  "createdAt": "2025-11-15T09:45:00Z",
+  "items": [
+    {
+      "id": 1,
+      "productId": 100,
+      "variantId": 1000,
+      "productName": "Plakat Star Wars - Minimalistyczny",
+      "variantDescription": "A3, papier matowy",
+      "quantity": 2,
+      "unitPrice": 69.99,
+      "totalPrice": 139.98,
+      "customDesignId": 200
+    }
+  ]
+}
+```
+
+*(Relacja z `order_item_custom_design` możesz mapować w polu `customDesignId`.)*
+
+---
+
+### GET `/orders`
+
+Zamówienia zalogowanego usera.
+
+**Query:** `page`, `size`, `status` (np. `COMPLETED`, `CANCELLED`).
+
+**Response 200:**
+
+```json
+{
+  "page": 0,
+  "size": 10,
+  "totalItems": 3,
+  "totalPages": 1,
+  "items": [
+    {
+      "id": 900,
+      "orderNumber": "DKR-2025-000123",
+      "status": "PAID",
+      "totalAmount": 154.98,
+      "createdAt": "2025-11-15T09:45:00Z"
+    }
+  ]
+}
+```
+
+---
+
+### GET `/orders/{orderNumber}`
+
+Szczegóły zamówienia.
+
+**Response 200:**
+
+```json
+{
+  "id": 900,
+  "orderNumber": "DKR-2025-000123",
+  "status": "PAID",
+  "totalAmount": 154.98,
+  "itemsAmount": 139.98,
+  "shippingCost": 15.00,
+  "paymentMethod": "ONLINE",
+  "shippingMethod": "COURIER",
+  "createdAt": "2025-11-15T09:45:00Z",
+  "shippingAddress": {
+    "firstName": "Jan",
+    "lastName": "Kowalski",
+    "street": "Kwiatowa 1/2",
+    "

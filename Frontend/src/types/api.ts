@@ -10,6 +10,16 @@ export interface User {
   isActive: boolean;
 }
 
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+  user: User;
+}
+
+export interface RefreshTokenResponse {
+  accessToken: string;
+}
+
 export interface Address {
   id: string;
   userId: string;
@@ -102,6 +112,9 @@ export interface CartItem {
   quantity: number;
   unitPrice: number;
   totalPrice: number;
+   customDesignId?: string;
+   status?: string;
+   isPendingQuote?: boolean;
 }
 
 export interface Cart {
@@ -109,8 +122,12 @@ export interface Cart {
   sessionId?: string;
   userId?: string;
   items: CartItem[];
-  totalAmount: number;
-  itemCount: number;
+  itemsAmount?: number | string;
+  shippingCostEstimate?: number | string;
+  totalAmount: number | string;
+  itemCount?: number;
+  cartToken?: string;
+   hasPendingCustomDesign?: boolean;
   createdAt: string;
   updatedAt: string;
 }

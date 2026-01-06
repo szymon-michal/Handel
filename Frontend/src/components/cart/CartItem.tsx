@@ -4,6 +4,12 @@ import { Minus, Plus, Trash2 } from 'lucide-react';
 import { CartItem as CartItemType } from '../../types/api';
 import { Button } from '../ui/Button';
 
+const toNumber = (value?: number | string) => {
+  if (value === undefined || value === null) return 0;
+  const parsed = typeof value === 'string' ? parseFloat(value) : value;
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
 interface CartItemProps {
   item: CartItemType;
   onUpdateQuantity: (itemId: string, quantity: number) => void;
@@ -18,17 +24,27 @@ export const CartItem: React.FC<CartItemProps> = ({
   loading = false,
 }) => {
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
-  const imageUrl = item.product.mainImageUrl 
-    ? `${API_BASE_URL.replace('/api/v1', '')}${item.product.mainImageUrl}` 
+
+  // API sometimes returns a nested product (frontend shape) or a flat shape with productName.
+  const productName = item.product?.name ?? item.productName ?? 'Product';
+  const productSlug = item.product?.slug;
+  const productId = item.product?.id ?? item.productId;
+  const variantDescription = item.variant
+    ? `${item.variant.size} • ${item.variant.material} • ${item.variant.orientation}`
+    : item.variantDescription;
+
+  const mainImage = item.product?.mainImageUrl;
+  const imageUrl = mainImage
+    ? `${API_BASE_URL.replace('/api/v1', '')}${mainImage}`
     : 'https://images.pexels.com/photos/1647976/pexels-photo-1647976.jpeg?auto=compress&cs=tinysrgb&w=200';
 
   return (
     <div className="flex items-center space-x-4 p-4 border-b last:border-b-0">
       {/* Product Image */}
-      <Link to={`/products/${item.product.slug}`} className="flex-shrink-0">
+      <Link to={productSlug ? `/products/${productSlug}` : `/products/${productId ?? ''}`} className="flex-shrink-0">
         <img
           src={imageUrl}
-          alt={item.product.name}
+          alt={productName}
           className="w-20 h-20 object-cover rounded-lg"
           onError={(e) => {
             const img = e.target as HTMLImageElement;
@@ -40,20 +56,18 @@ export const CartItem: React.FC<CartItemProps> = ({
       {/* Product Info */}
       <div className="flex-1 min-w-0">
         <Link
-          to={`/products/${item.product.slug}`}
+          to={productSlug ? `/products/${productSlug}` : `/products/${productId ?? ''}`}
           className="font-medium text-navy hover:text-coral transition-colors duration-200"
         >
-          {item.product.name}
+          {productName}
         </Link>
-        
-        {item.variant && (
-          <p className="text-sm text-gray-600 mt-1">
-            {item.variant.size} • {item.variant.material} • {item.variant.orientation}
-          </p>
+
+        {variantDescription && (
+          <p className="text-sm text-gray-600 mt-1">{variantDescription}</p>
         )}
-        
+
         <p className="text-lg font-semibold text-navy mt-1">
-          ${item.unitPrice.toFixed(2)}
+          ${toNumber(item.unitPrice).toFixed(2)}
         </p>
       </div>
 
@@ -87,7 +101,7 @@ export const CartItem: React.FC<CartItemProps> = ({
       {/* Total Price */}
       <div className="text-right">
         <p className="font-semibold text-navy">
-          ${item.totalPrice.toFixed(2)}
+          ${toNumber(item.totalPrice).toFixed(2)}
         </p>
       </div>
 
